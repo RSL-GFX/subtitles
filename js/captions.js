@@ -40,11 +40,15 @@ export function drawCaption(ctx, W, H, text, st) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  // house style: black box with rounded corners, always
-  const padX = px * 0.6, h = px * 1.6;
-  ctx.fillStyle = 'rgba(0,0,0,0.7)';
-  roundRect(ctx, x - w / 2 - padX, y - h / 2, w + padX * 2, h, h * 0.32);
-  ctx.fill();
+  if (st.look === 'outline') {
+    ctx.strokeStyle = '#000'; ctx.lineWidth = px * 0.16; ctx.strokeText(text, x, y);
+  } else if (st.look !== 'plain') {
+    // default house style: black box (70%) with rounded corners
+    const padX = px * 0.6, h = px * 1.6;
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    roundRect(ctx, x - w / 2 - padX, y - h / 2, w + padX * 2, h, h * 0.32);
+    ctx.fill();
+  }
   ctx.fillStyle = st.color || '#fff';
   ctx.fillText(text, x, y);
 }
