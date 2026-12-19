@@ -6,8 +6,8 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797706903">
-<link rel="icon" href="assets/rsl_logo.png">
+<meta name="spl-build" content="1797723600">
+<link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
 <style>
@@ -19,13 +19,13 @@
 @font-face{font-family:"Lama Ar";src:url(assets/fonts/LamaSans-Medium.otf)}
 @font-face{font-family:"UI HeadAr";src:url(assets/fonts/LamaSans-BlackExpanded.otf);font-weight:900}
 :root{
- --bg:#000;--deep:#06080F;--panel:#0B0F18;--panel2:#121826;--line:#1C2433;--line2:#2A3549;
- --txt:#fff;--mut:#8C97AB;--red:#E52D2C;--orange:#F3972A;--gold:#DBA51F;--green:#72B52B;--sky:#709BCE;
+ --bg:#000;--deep:#0A0A0A;--panel:#0D0D0D;--panel2:#161616;--line:#232323;--line2:#333333;
+ --txt:#fff;--mut:#9A9A9A;--red:#E52D2C;--orange:#F3972A;--gold:#DBA51F;--green:#72B52B;--sky:#709BCE;
  --head:"UI Head","UI HeadAr","Archivo",sans-serif;--sans:"UI Sans","Lama Ar",system-ui,sans-serif;--ar:"Lama Ar","UI Sans",sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 var(--sans)}
-body{background:radial-gradient(1200px 600px at -10% 110%,rgba(31,46,74,.35),transparent 60%),radial-gradient(900px 500px at 110% -10%,rgba(31,46,74,.18),transparent 60%),#000;background-attachment:fixed;min-height:100vh}
+body{background:#000;background-attachment:fixed;min-height:100vh}
 button,input,select,textarea{font:inherit;color:inherit}
 ::selection{background:var(--gold);color:#000}
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:20px;padding:14px 28px;background:rgba(0,0,0,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
@@ -81,7 +81,7 @@ textarea{min-height:110px;resize:vertical;font-size:13px}
 .caps{position:absolute;left:0;right:0;bottom:7%;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;padding:0 4%}
 .caps div{background:rgba(0,0,0,.72);padding:3px 12px;border-radius:6px;text-align:center;max-width:100%}
 .caps .ar{font:600 clamp(15px,2.3vw,26px)/1.4 var(--ar);direction:rtl}
-.caps .en{font:500 clamp(13px,1.8vw,20px)/1.35 var(--sans);color:#e8ecf3}
+.caps .en{font:500 clamp(13px,1.8vw,20px)/1.35 var(--sans);color:#ECECEC}
 .caps div:empty{display:none}
 audio{width:100%}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
@@ -148,7 +148,7 @@ body:not(.short) .dlsrt .hint{display:none}
 .drcard .meta{padding:10px 12px}.drcard b{display:block;font-size:13px;word-break:break-word}.drcard small{color:var(--mut);font-size:11px}
 .drcard .acts{display:flex;gap:6px;padding:0 10px 10px;flex-wrap:wrap}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 18px;border-radius:999px;font-weight:600;z-index:60;display:none}
-#gate{position:fixed;inset:0;z-index:50;background:radial-gradient(900px 500px at 0% 100%,rgba(31,46,74,.45),transparent 60%),#000;display:grid;place-items:center;padding:20px}
+#gate{position:fixed;inset:0;z-index:50;background:#000;display:grid;place-items:center;padding:20px}
 #gate form{width:min(360px,100%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
 #gate img{width:96px;height:96px;object-fit:contain;margin-bottom:6px}
 #gate b{font:900 26px/1 var(--head);text-transform:uppercase;margin-bottom:14px}
@@ -159,7 +159,7 @@ body:not(.short) .dlsrt .hint{display:none}
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="../" title="Back to SPL Studio" style="color:inherit;text-decoration:none"><img src="assets/rsl_logo.png" alt=""><div><b>Captions</b><small>← SPL Studio</small></div></a>
+  <a class="brand" href="../" title="Back to SPL Studio" style="color:inherit;text-decoration:none"><img src="assets/spl_logo.png" alt="SPL"><div><b>Captions</b><small>← SPL Studio</small></div></a>
   <div class="modes" id="modes"><button data-m="short" class="on">Short video<small>Captions on video</small></button><button data-m="long">Long video<small>Audio → SRT</small></button></div>
   <button class="btn sm" id="draftsBtn" type="button">Drafts</button>
   <div class="gpu" id="gpu"><i></i><span>Checking GPU…</span></div>
@@ -291,8 +291,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797706903';
-import * as V from './js/captions.js?v=1797706903';
+import * as C from './js/core.js?v=1797723600';
+import * as V from './js/captions.js?v=1797723600';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -314,7 +314,7 @@ async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new Text
   const H = document.querySelector('meta[name="rsl-pass"]').content;
   if (!H || ls.get('rsl-pass') === H) return;
   const g = document.createElement('div'); g.id = 'gate';
-  g.innerHTML = `<form><img src="assets/rsl_logo.png" alt=""><b>Captions</b><input type="password" placeholder="Team password" autocomplete="current-password"><button class="btn pri" type="submit">Enter</button><p></p></form>`;
+  g.innerHTML = `<form><img src="assets/spl_logo.png" alt="SPL"><b>Captions</b><input type="password" placeholder="Team password" autocomplete="current-password"><button class="btn pri" type="submit">Enter</button><p></p></form>`;
   document.body.appendChild(g); const inp = g.querySelector('input'); setTimeout(() => inp.focus(), 50);
   g.querySelector('form').onsubmit = async e => { e.preventDefault(); const v = inp.value.trim().replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0); if (await sha(v) === H) { ls.set('rsl-pass', H); g.remove(); } else { g.querySelector('p').textContent = 'Wrong password'; inp.select(); } };
 })();
@@ -476,7 +476,7 @@ function transcribe(audio) {
   return new Promise((resolve, reject) => {
     step('asrload', 'on');
     const t0 = Date.now(); let tAsr = 0;
-    asrWorker = new Worker('./js/asr-worker.js?v=1797706903', { type: 'module' });
+    asrWorker = new Worker('./js/asr-worker.js?v=1797723600', { type: 'module' });
     asrWorker.onmessage = ({ data: d }) => {
       if (d.type === 'load') { step('asrload', 'on', mb(d.loaded) + ' / ' + mb(d.total)); bar(d.loaded / d.total); }
       else if (d.type === 'ready') { step('asrload', 'done'); step('asr', 'on', '0%'); tAsr = Date.now(); bar(0); }
