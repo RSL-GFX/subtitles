@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797688876">
+<meta name="spl-build" content="1797689460">
 <link rel="icon" href="assets/rsl_logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -165,6 +165,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       <select id="model">
         <option value="Qwen3.5-9B-q4f16_1-MLC">Best: 9B model (needs ~7 GB GPU)</option>
         <option value="Qwen3.5-4B-q4f16_1-MLC">Light: 4B model (needs ~4 GB GPU)</option>
+        <option value="Qwen3.5-2B-q4f16_1-MLC">Basic: 2B model (older laptops)</option>
       </select>
       <div class="row2">
         <div class="long-only"><label class="f">Max chars / line</label><input id="maxc" type="number" min="24" max="60" value="42"></div>
@@ -254,8 +255,8 @@ Benzema = بنزيمة</textarea>
 </main>
 
 <script type="module">
-import * as C from './js/core.js?v=1797688876';
-import * as V from './js/captions.js?v=1797688876';
+import * as C from './js/core.js?v=1797689460';
+import * as V from './js/captions.js?v=1797689460';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -319,13 +320,20 @@ const opt = () => ({ maxChars: mode === 'short' ? (+$('#maxs').value || 28) : (+
     if (safari) {
       $('#model').value = 'Qwen3.5-4B-q4f16_1-MLC';
       $('#warn').innerHTML = `<div class="note err"><b>Use Google Chrome for this site.</b> Safari limits how much memory a page can use and reloads it in the middle of the job ("This webpage was reloaded…"). Open <b>${location.href.split('?')[0]}</b> in Chrome. استخدم متصفح كروم، سفاري يعيد تحميل الصفحة.</div>`;
-    } else if (navigator.deviceMemory && navigator.deviceMemory <= 8 && !ls.get('spl-model')) {
-      $('#model').value = 'Qwen3.5-4B-q4f16_1-MLC';
+    } else if (!ls.get('spl-model')) {
+      // pick the translator size this computer can hold (integrated graphics share system memory)
+      const mem = navigator.deviceMemory || 8, vendor = (a.info && a.info.vendor || '').toLowerCase();
+      const big = a.limits.maxBufferSize >= 2 ** 31 && a.limits.maxStorageBufferBindingSize >= 2 ** 30;
+      let pick = 'Qwen3.5-9B-q4f16_1-MLC';
+      if (mem <= 4) pick = 'Qwen3.5-2B-q4f16_1-MLC';
+      else if (mem < 16 || !big || vendor.includes('intel')) pick = 'Qwen3.5-4B-q4f16_1-MLC';
+      $('#model').value = pick;
     }
-    el.className = 'gpu ok'; el.querySelector('span').textContent = 'GPU ready';
+    el.querySelector('span').textContent = 'GPU ready' + (a.info && a.info.vendor ? ' · ' + a.info.vendor : '');
+    el.className = 'gpu ok';
   } catch (e) {
     el.className = 'gpu err'; el.querySelector('span').textContent = 'No WebGPU';
-    $('#warn').innerHTML = `<div class="note err">This browser can't use the graphics card (WebGPU). Open the site in Chrome or Edge on a laptop/desktop. You can still open and edit SRT files.</div>`;
+    $('#warn').innerHTML = `<div class="note err">This browser can't use the graphics card (WebGPU). Open the site in Google Chrome on a laptop or desktop, and keep Chrome and (on Windows) the graphics drivers up to date. You can still open and edit SRT files.</div>`;
   }
 })();
 
@@ -400,7 +408,7 @@ function transcribe(audio) {
   return new Promise((resolve, reject) => {
     step('asrload', 'on');
     const t0 = Date.now(); let tAsr = 0;
-    asrWorker = new Worker('./js/asr-worker.js?v=1797688876', { type: 'module' });
+    asrWorker = new Worker('./js/asr-worker.js?v=1797689460', { type: 'module' });
     asrWorker.onmessage = ({ data: d }) => {
       if (d.type === 'load') { step('asrload', 'on', mb(d.loaded) + ' / ' + mb(d.total)); bar(d.loaded / d.total); }
       else if (d.type === 'ready') { step('asrload', 'done'); step('asr', 'on', '0%'); tAsr = Date.now(); bar(0); }
@@ -413,16 +421,29 @@ function transcribe(audio) {
   });
 }
 
+const MODEL_CHAIN = ['Qwen3.5-9B-q4f16_1-MLC', 'Qwen3.5-4B-q4f16_1-MLC', 'Qwen3.5-2B-q4f16_1-MLC'];
 async function getEngine() {
-  const id = $('#model').value;
+  let id = $('#model').value;
   if (engine && engineId === id) return engine;
   step('mtload', 'on');
   const webllm = await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
-  if (engine) { try { await engine.unload(); } catch (e) {} }
-  engine = await webllm.CreateMLCEngine(id, {
-    initProgressCallback: r => { step('mtload', 'on', Math.round((r.progress || 0) * 100) + '%'); bar(r.progress || 0); live(r.text || ''); }
-  });
-  engineId = id; step('mtload', 'done'); return engine;
+  if (engine) { try { await engine.unload(); } catch (e) {} engine = null; }
+  // if this computer can't hold the chosen model, step down to a smaller one automatically
+  for (let k = Math.max(0, MODEL_CHAIN.indexOf(id)); k < MODEL_CHAIN.length; k++) {
+    id = MODEL_CHAIN[k];
+    try {
+      engine = await webllm.CreateMLCEngine(id, {
+        initProgressCallback: r => { step('mtload', 'on', Math.round((r.progress || 0) * 100) + '%'); bar(r.progress || 0); live(r.text || ''); }
+      });
+      if ($('#model').value !== id) { $('#model').value = id; ls.set('spl-model', id); }
+      engineId = id; step('mtload', 'done'); return engine;
+    } catch (e) {
+      console.warn('Model failed to load', id, e);
+      engine = null;
+      if (k === MODEL_CHAIN.length - 1) throw new Error('This computer could not load the translator (' + (e.message || e) + '). Try closing other tabs and apps.');
+      live('This computer can\'t hold the ' + id.split('-')[1] + ' model; switching to a lighter one…');
+    }
+  }
 }
 
 async function ask(eng, sys, user) {

@@ -9,10 +9,14 @@ let asr = null;
 
 async function load(fp16) {
   if (asr) return asr;
+  try { return await loadWith(fp16 ? 'fp16' : 'q4'); }
+  catch (e) { if (!fp16) throw e; asr = null; return await loadWith('q4'); } // weaker graphics: smaller speech model
+}
+async function loadWith(enc) {
   const files = new Map();
   asr = await pipeline('automatic-speech-recognition', MODEL, {
     device: 'webgpu',
-    dtype: { encoder_model: fp16 ? 'fp16' : 'q4', decoder_model_merged: 'q4' },
+    dtype: { encoder_model: enc, decoder_model_merged: 'q4' },
     progress_callback: p => {
       if (p.status === 'progress' && p.total) {
         files.set(p.file, [p.loaded, p.total]);
