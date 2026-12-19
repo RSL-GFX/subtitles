@@ -108,7 +108,7 @@ audio{width:100%}
 .modes button{background:none;border:0;padding:9px 18px;border-radius:999px;cursor:pointer;color:var(--mut);font:900 12px/1 var(--head);text-transform:uppercase;letter-spacing:.03em}
 .modes button.on{background:#fff;color:#000}
 .modes button small{display:block;font:500 9px/1 var(--sans);letter-spacing:.08em;margin-top:3px;opacity:.7;text-transform:none}
-.short-only{display:none}body.short .short-only{display:block}body.short .long-only{display:none}
+.short-only{display:none!important}body.short .short-only{display:block!important}body.short .long-only{display:none!important}
 .vwrap{position:relative;display:inline-block;max-width:100%;line-height:0}.vwrap video{display:block;max-width:100%}
 .vwrap canvas{position:absolute;left:0;top:0;width:100%;height:calc(100% - 0px);pointer-events:none}
 body.short .stage{aspect-ratio:auto;max-height:64vh;background:#000}
@@ -119,7 +119,7 @@ body.short .caps{display:none}
 .seg button.on{background:#fff;color:#000;font-weight:700}
 input[type=range]{width:100%;accent-color:var(--gold)}
 /* chat */
-#chat{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+#chat{margin-top:16px;position:sticky;bottom:12px;z-index:3;box-shadow:0 -10px 40px rgba(0,0,0,.6)}
 #msgs{display:flex;flex-direction:column;gap:8px;max-height:220px;overflow:auto;margin-bottom:10px}
 .msg{max-width:80%;padding:8px 12px;border-radius:14px;font-size:13px;white-space:pre-wrap}
 .msg.me{align-self:flex-end;background:#fff;color:#000;border-bottom-right-radius:4px}
@@ -140,8 +140,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="assets/rsl_logo.png" alt=""><div><b>SPL Captions</b><small>Any language → English + العربية</small></div></div>
-  <div class="modes" id="modes"><button data-m="long" class="on">Long video<small>Audio → SRT</small></button><button data-m="short">Short video<small>Captions on video</small></button></div>
+  <a class="brand" href="../" title="Back to RSL Studio" style="color:inherit;text-decoration:none"><img src="assets/rsl_logo.png" alt=""><div><b>SPL Captions</b><small>← RSL Studio</small></div></a>
+  <div class="modes" id="modes"><button data-m="short" class="on">Short video<small>Captions on video</small></button><button data-m="long">Long video<small>Audio → SRT</small></button></div>
   <div class="gpu" id="gpu"><i></i><span>Checking GPU…</span></div>
 </header>
 
@@ -169,14 +169,12 @@ input[type=range]{width:100%;accent-color:var(--gold)}
         <div class="short-only"><label class="f">Max chars / line</label><input id="maxs" type="number" min="16" max="40" value="28"></div>
         <div><label class="f">Hold after speech</label><input id="hold" type="number" min="0" max="1.5" step="0.1" value="0.5"></div>
       </div>
-      <label class="f">Names &amp; spellings</label>
-      <textarea id="gloss" spellcheck="false">Demiral = ديميرال
+      <textarea id="gloss" spellcheck="false" hidden>Demiral = ديميرال
 Ibañez = إيبانيز
 Mendy = ميندي
 Mahrez = محرز
 Ronaldo = رونالدو
 Benzema = بنزيمة</textarea>
-      <p class="hint">One per line: <code>Name = الاسم</code>. Used every time.</p>
     </div>
     <div class="panel short-only">
       <h3>Caption style</h3>
@@ -251,12 +249,12 @@ Benzema = بنزيمة</textarea>
       </div>
       <div id="list"></div>
       <p class="hint">Click a time to play that line. Edit any line directly; orange = longer than the line limit. Everything is saved in this browser automatically.</p>
-      <div id="chat">
+    </div>
+      <div class="panel" id="chat"><h3>Fix it in chat</h3>
         <div id="msgs"><div class="msg bot">Tell me what to fix, like you'd tell an editor.
 اكتب التعديل زي: «اكتب ديميرال مو دميرال» أو «السطر 12 خله: …» أو «الترجمة متأخرة نص ثانية»</div></div>
-        <form class="chatin" id="chatForm"><input id="chatIn" dir="auto" placeholder="e.g. Demiral = ديميرال · line 12 should say … · captions are 0.3s late" autocomplete="off"><button class="btn pri" type="submit">Fix</button></form>
+        <form class="chatin" id="chatForm"><input id="chatIn" dir="auto" placeholder="Upload a file first, then tell me what to fix" autocomplete="off" disabled><button class="btn pri" type="submit" id="chatBtn" disabled>Fix</button></form>
       </div>
-    </div>
   </section>
 </main>
 
@@ -282,7 +280,7 @@ async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new Text
 })();
 
 // ---------- settings persistence ----------
-let mode = ls.get('spl-mode') || 'long', currentFile = null, focusIdx = -1;
+let mode = ls.get('spl-mode') || 'short', currentFile = null, focusIdx = -1;
 function setMode(m) {
   mode = m; ls.set('spl-mode', m); document.body.classList.toggle('short', m === 'short');
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
@@ -321,7 +319,9 @@ const opt = () => ({ maxChars: mode === 'short' ? (+$('#maxs').value || 28) : (+
 })();
 
 // ---------- UI helpers ----------
-function view(v) { $('#start').style.display = v === 'start' ? '' : 'none'; $('#prog').style.display = v === 'prog' ? 'block' : 'none'; $('#ed').style.display = v === 'ed' ? 'block' : 'none'; }
+function view(v) {
+  const on = v === 'ed' && state.cues.length; $('#chatIn').disabled = !on; $('#chatBtn').disabled = !on;
+  $('#chatIn').placeholder = on ? 'e.g. اكتب ديميرال مو دميرال · line 12 should say … · captions are 0.3s late' : 'Upload a file first, then tell me what to fix'; $('#start').style.display = v === 'start' ? '' : 'none'; $('#prog').style.display = v === 'prog' ? 'block' : 'none'; $('#ed').style.display = v === 'ed' ? 'block' : 'none'; }
 function step(name, st, info = '') {
   const el = document.querySelector(`.step[data-s="${name}"]`); if (!el) return;
   el.className = 'step ' + (st || ''); el.querySelector('small').textContent = info;
