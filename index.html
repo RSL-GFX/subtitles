@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPL Captions</title>
+<meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="assets/rsl_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Readex+Pro:wght@300..700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"UI Sans";src:url(assets/fonts/LamaSans-Light.otf);font-weight:300}
+@font-face{font-family:"UI Sans";src:url(assets/fonts/LamaSans-Regular.ttf);font-weight:400}
+@font-face{font-family:"UI Sans";src:url(assets/fonts/LamaSans-Medium.otf);font-weight:500}
+@font-face{font-family:"UI Sans";src:url(assets/fonts/LamaSans-Bold.ttf);font-weight:700}
+@font-face{font-family:"UI Head";src:url(assets/fonts/LamaSans-BlackExpandedItalic.ttf);font-weight:900}
+@font-face{font-family:"UI HeadAr";src:url(assets/fonts/LamaSans-BlackExpanded.otf);font-weight:900}
+:root{
+ --bg:#000;--deep:#06080F;--panel:#0B0F18;--panel2:#121826;--line:#1C2433;--line2:#2A3549;
+ --txt:#fff;--mut:#8C97AB;--red:#E52D2C;--orange:#F3972A;--gold:#DBA51F;--green:#72B52B;--sky:#709BCE;
+ --head:"UI Head","UI HeadAr","Archivo",sans-serif;--sans:"UI Sans","Readex Pro",system-ui,sans-serif;--ar:"Readex Pro","UI Sans",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 var(--sans)}
+body{background:radial-gradient(1200px 600px at -10% 110%,rgba(31,46,74,.35),transparent 60%),radial-gradient(900px 500px at 110% -10%,rgba(31,46,74,.18),transparent 60%),#000;background-attachment:fixed;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+::selection{background:var(--gold);color:#000}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:20px;padding:14px 28px;background:rgba(0,0,0,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:14px}
+.brand img{width:44px;height:44px;object-fit:contain}
+.brand b{display:block;font:900 20px/1 var(--head);text-transform:uppercase}
+.brand small{display:block;margin-top:5px;color:var(--mut);font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.18em}
+.gpu{margin-left:auto;font-size:11px;color:var(--mut);display:flex;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.1em;background:var(--panel);border:1px solid var(--line);padding:7px 12px;border-radius:999px}
+.gpu i{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.gpu.ok i{background:var(--green);box-shadow:0 0 10px var(--green)}.gpu.err i{background:var(--red)}
+main{padding:28px;max-width:1500px;margin:0 auto;display:grid;grid-template-columns:340px 1fr;gap:24px;align-items:start}
+@media (max-width:960px){main{grid-template-columns:1fr;padding:16px}}
+.panel{background:linear-gradient(160deg,var(--panel2),var(--panel) 60%);border:1px solid var(--line);border-radius:22px;padding:20px}
+.panel+.panel{margin-top:16px}
+.panel h3{margin:0 0 14px;font:900 15px/1 var(--head);text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.panel h3::before{content:"";width:6px;height:16px;border-radius:3px;background:var(--gold);transform:skewX(-14deg)}
+label.f{display:block;margin:12px 0 6px;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.12em;font-weight:500}
+select,input[type=number],input[type=text],textarea{width:100%;background:var(--deep);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;outline:none}
+select:focus,input:focus,textarea:focus{border-color:#fff}
+textarea{min-height:110px;resize:vertical;font-size:13px}
+.hint{color:var(--mut);font-size:12px;margin:6px 0 0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{background:var(--deep);border:1px solid var(--line2);padding:10px 16px;border-radius:999px;cursor:pointer;font:900 11px/1.2 var(--head);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;transition:.15s}
+.btn:hover{border-color:#fff}.btn.pri{background:#fff;color:#000;border-color:#fff}.btn.pri:hover{background:var(--gold);border-color:var(--gold)}
+.btn:disabled{opacity:.4;pointer-events:none}.btn.sm{padding:7px 12px;font-size:10px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+/* drop */
+#drop{border:2px dashed var(--line2);border-radius:22px;padding:56px 24px;text-align:center;cursor:pointer;transition:.15s;background:rgba(6,8,15,.6)}
+#drop:hover,#drop.over{border-color:var(--gold);background:rgba(219,165,31,.06)}
+#drop b{display:block;font:900 26px/1.1 var(--head);text-transform:uppercase;margin-bottom:10px}
+#drop p{color:var(--mut);margin:0}
+#drop .ar{font-family:var(--ar);font-size:16px;color:#fff;margin-top:6px}
+.or{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.14em}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+/* progress */
+#prog{display:none}
+.steps{display:grid;gap:10px}
+.step{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;color:var(--mut)}
+.step i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line2)}
+.step.on{color:#fff}.step.on i{border-color:var(--gold);border-top-color:transparent;animation:spin 1s linear infinite}
+.step.done i{background:var(--green);border-color:var(--green)}
+.step.err{color:#ff8a87}.step.err i{background:var(--red);border-color:var(--red)}
+.step small{font-variant-numeric:tabular-nums}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bar{height:6px;background:var(--deep);border-radius:9px;overflow:hidden;margin-top:14px}.bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--orange));transition:width .3s}
+#live{margin-top:12px;color:var(--mut);font-size:12px;min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* editor */
+#ed{display:none}
+.player{display:grid;grid-template-columns:1fr;gap:12px}
+.stage{position:relative;background:#000;border:1px solid var(--line);border-radius:16px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+.stage video{width:100%;height:100%;object-fit:contain;background:#000}
+.stage.audio{aspect-ratio:auto;min-height:150px}
+.caps{position:absolute;left:0;right:0;bottom:7%;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;padding:0 4%}
+.caps div{background:rgba(0,0,0,.72);padding:3px 12px;border-radius:6px;text-align:center;max-width:100%}
+.caps .ar{font:600 clamp(15px,2.3vw,26px)/1.4 var(--ar);direction:rtl}
+.caps .en{font:500 clamp(13px,1.8vw,20px)/1.35 var(--sans);color:#e8ecf3}
+.caps div:empty{display:none}
+audio{width:100%}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.tools .sp{flex:1}
+.tabs{display:flex;gap:4px;background:var(--panel);padding:5px;border-radius:999px;border:1px solid var(--line)}
+.tabs button{background:none;border:0;padding:7px 14px;border-radius:999px;cursor:pointer;color:var(--mut);font:900 11px/1 var(--head);text-transform:uppercase}
+.tabs button.on{background:#fff;color:#000}
+#list{display:grid;gap:6px;max-height:62vh;overflow:auto;padding-right:4px}
+.cue{display:grid;grid-template-columns:28px 92px 1fr 26px;gap:10px;align-items:start;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.cue .body{min-width:0}.cue .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cue.cur{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.cue .n{color:var(--mut);font-size:11px;padding-top:6px;font-variant-numeric:tabular-nums}
+.cue .t{font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums;line-height:1.35;padding-top:4px;cursor:pointer}
+.cue .t:hover{color:#fff}
+.cue .src{color:var(--mut);font-size:11px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cue input{width:100%;background:transparent;border:1px solid transparent;border-radius:8px;padding:5px 8px;outline:none}
+.cue input:focus{border-color:var(--line2);background:#000}
+.cue input.ar{direction:rtl;font-family:var(--ar);font-size:15px}
+.cue input.long{border-color:var(--orange)}
+.cue .x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:16px;padding-top:4px}.cue .x:hover{color:var(--red)}
+.empty{color:var(--mut);text-align:center;padding:30px}
+.note{background:rgba(219,165,31,.08);border:1px solid rgba(219,165,31,.35);color:#f3d68a;border-radius:12px;padding:10px 12px;font-size:12px;margin-top:12px}
+.note.err{background:rgba(229,45,44,.08);border-color:rgba(229,45,44,.4);color:#ffb3b1}
+#gate{position:fixed;inset:0;z-index:50;background:radial-gradient(900px 500px at 0% 100%,rgba(31,46,74,.45),transparent 60%),#000;display:grid;place-items:center;padding:20px}
+#gate form{width:min(360px,100%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+#gate img{width:96px;height:96px;object-fit:contain;margin-bottom:6px}
+#gate b{font:900 26px/1 var(--head);text-transform:uppercase;margin-bottom:14px}
+#gate input{width:100%;text-align:center;font-size:18px;letter-spacing:.2em;padding:14px;background:var(--deep);border:1px solid var(--line2);border-radius:12px}
+#gate .btn{width:100%;padding:13px}
+#gate p{color:#ff8a87;min-height:1.2em;margin:4px 0 0;font-size:13px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="assets/rsl_logo.png" alt=""><div><b>SPL Captions</b><small>Any language → English + العربية</small></div></div>
+  <div class="gpu" id="gpu"><i></i><span>Checking GPU…</span></div>
+</header>
+
+<main>
+  <aside>
+    <div class="panel">
+      <h3>Settings</h3>
+      <label class="f">Spoken language</label>
+      <select id="lang">
+        <option value="auto">Auto-detect</option>
+        <option value="en">English</option><option value="ar">Arabic</option><option value="tr">Turkish</option>
+        <option value="pt">Portuguese</option><option value="es">Spanish</option><option value="fr">French</option>
+        <option value="it">Italian</option><option value="de">German</option><option value="nl">Dutch</option>
+        <option value="hr">Croatian</option><option value="sr">Serbian</option><option value="ru">Russian</option>
+        <option value="pl">Polish</option><option value="ko">Korean</option><option value="ja">Japanese</option>
+      </select>
+      <p class="hint">Auto handles interviews that switch languages.</p>
+      <label class="f">Translation quality</label>
+      <select id="model">
+        <option value="Qwen3.5-9B-q4f16_1-MLC">Best: 9B model (needs ~7 GB GPU)</option>
+        <option value="Qwen3.5-4B-q4f16_1-MLC">Light: 4B model (needs ~4 GB GPU)</option>
+      </select>
+      <div class="row2">
+        <div><label class="f">Max chars / line</label><input id="maxc" type="number" min="24" max="60" value="42"></div>
+        <div><label class="f">Hold after speech</label><input id="hold" type="number" min="0" max="1.5" step="0.1" value="0.5"></div>
+      </div>
+      <label class="f">Names &amp; spellings</label>
+      <textarea id="gloss" spellcheck="false">Demiral = ديميرال
+Ibañez = إيبانيز
+Mendy = ميندي
+Mahrez = محرز
+Ronaldo = رونالدو
+Benzema = بنزيمة</textarea>
+      <p class="hint">One per line: <code>Name = الاسم</code>. Used every time.</p>
+    </div>
+    <div class="panel">
+      <h3>How it works</h3>
+      <p class="hint" style="margin:0">Everything runs on this computer: nothing is uploaded. The first run downloads the AI models once (about 1.5 GB for speech, 3–6 GB for translation); after that they load from cache. Use Chrome or Edge on a computer with a decent graphics card.</p>
+    </div>
+  </aside>
+
+  <section>
+    <div class="panel" id="start">
+      <div id="drop">
+        <b>Drop audio or video</b>
+        <p>MP3, WAV, M4A, MP4, MOV: interviews, reels, pressers</p>
+        <p class="ar">اسحب الملف هنا، والترجمة تطلع إنجليزي وعربي</p>
+        <input type="file" id="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.mp4,.mov,.mkv,.webm" hidden>
+      </div>
+      <div class="or">or</div>
+      <div class="btns" style="justify-content:center">
+        <button class="btn" id="srtBtn">Translate an existing SRT</button>
+        <button class="btn" id="resume" style="display:none">Resume last project</button>
+        <input type="file" id="srtFile" accept=".srt" hidden>
+      </div>
+      <div id="warn"></div>
+    </div>
+
+    <div class="panel" id="prog">
+      <h3 id="progTitle">Working</h3>
+      <div class="steps">
+        <div class="step" data-s="decode"><i></i><span>Reading the file</span><small></small></div>
+        <div class="step" data-s="asrload"><i></i><span>Loading speech model</span><small></small></div>
+        <div class="step" data-s="asr"><i></i><span>Transcribing</span><small></small></div>
+        <div class="step" data-s="mtload"><i></i><span>Loading translator</span><small></small></div>
+        <div class="step" data-s="mt"><i></i><span>Translating to English + Arabic</span><small></small></div>
+      </div>
+      <div class="bar"><span id="bar"></span></div>
+      <div id="live"></div>
+      <div class="btns" style="margin-top:14px"><button class="btn sm" id="cancel">Cancel</button></div>
+    </div>
+
+    <div class="panel" id="ed">
+      <h3 id="edTitle">Captions</h3>
+      <div class="player">
+        <div class="stage" id="stage"><div class="caps"><div class="ar" id="capAr"></div><div class="en" id="capEn"></div></div></div>
+      </div>
+      <div class="tools">
+        <div class="tabs" id="show"><button data-v="both" class="on">Both</button><button data-v="ar">Arabic</button><button data-v="en">English</button></div>
+        <span class="sp"></span>
+        <button class="btn sm" id="dlAr">Arabic SRT</button>
+        <button class="btn sm" id="dlEn">English SRT</button>
+        <button class="btn sm" id="dlTxt">TXT (both)</button>
+        <button class="btn sm" id="dlSrc">Original SRT</button>
+        <button class="btn sm" id="retr">Re-translate</button>
+        <button class="btn sm pri" id="newBtn">New file</button>
+      </div>
+      <div id="list"></div>
+      <p class="hint">Click a time to play that line. Edit any line directly; orange = longer than the line limit. Everything is saved in this browser automatically.</p>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import * as C from './js/core.js?v=1';
+
+const $ = s => document.querySelector(s);
+const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
+let gpuInfo = { ok: false, f16: false };
+let state = { name: '', cues: [], kind: 'audio' };
+let mediaURL = null, mediaEl = null, cancelled = false, asrWorker = null, engine = null, engineId = null;
+
+// ---------- password gate (same as GFX Studio) ----------
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+(function gate() {
+  const H = document.querySelector('meta[name="rsl-pass"]').content;
+  if (!H || ls.get('rsl-pass') === H) return;
+  const g = document.createElement('div'); g.id = 'gate';
+  g.innerHTML = `<form><img src="assets/rsl_logo.png" alt=""><b>SPL Captions</b><input type="password" placeholder="Team password" autocomplete="current-password"><button class="btn pri" type="submit">Enter</button><p></p></form>`;
+  document.body.appendChild(g); const inp = g.querySelector('input'); setTimeout(() => inp.focus(), 50);
+  g.querySelector('form').onsubmit = async e => { e.preventDefault(); const v = inp.value.trim().replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0); if (await sha(v) === H) { ls.set('rsl-pass', H); g.remove(); } else { g.querySelector('p').textContent = 'Wrong password'; inp.select(); } };
+})();
+
+// ---------- settings persistence ----------
+for (const id of ['lang', 'model', 'maxc', 'hold', 'gloss']) {
+  const el = $('#' + id), v = ls.get('spl-' + id); if (v != null) el.value = v;
+  el.addEventListener('change', () => ls.set('spl-' + id, el.value));
+}
+const opt = () => ({ maxChars: +$('#maxc').value || 42, hold: +$('#hold').value, glossary: $('#gloss').value });
+
+// ---------- GPU check ----------
+(async () => {
+  const el = $('#gpu');
+  try {
+    const a = navigator.gpu && await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    if (!a) throw 0;
+    gpuInfo = { ok: true, f16: a.features.has('shader-f16') };
+    el.className = 'gpu ok'; el.querySelector('span').textContent = 'GPU ready';
+  } catch (e) {
+    el.className = 'gpu err'; el.querySelector('span').textContent = 'No WebGPU';
+    $('#warn').innerHTML = `<div class="note err">This browser can't use the graphics card (WebGPU). Open the site in Chrome or Edge on a laptop/desktop. You can still open and edit SRT files.</div>`;
+  }
+})();
+
+// ---------- UI helpers ----------
+function view(v) { $('#start').style.display = v === 'start' ? '' : 'none'; $('#prog').style.display = v === 'prog' ? 'block' : 'none'; $('#ed').style.display = v === 'ed' ? 'block' : 'none'; }
+function step(name, st, info = '') {
+  const el = document.querySelector(`.step[data-s="${name}"]`); if (!el) return;
+  el.className = 'step ' + (st || ''); el.querySelector('small').textContent = info;
+}
+const bar = p => $('#bar').style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + '%';
+const live = t => $('#live').textContent = t || '';
+const mb = b => (b / 1048576).toFixed(0) + ' MB';
+const fmtT = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function eta(t0, p) { if (p < 0.03) return ''; const left = (Date.now() - t0) / p * (1 - p) / 1000; return '~' + fmtT(left) + ' left'; }
+
+// ---------- file input ----------
+const drop = $('#drop');
+drop.onclick = () => $('#file').click();
+$('#file').onchange = e => e.target.files[0] && run(e.target.files[0]);
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (!f) return; /\.srt$/i.test(f.name) ? importSRT(f) : run(f); });
+$('#srtBtn').onclick = () => $('#srtFile').click();
+$('#srtFile').onchange = e => e.target.files[0] && importSRT(e.target.files[0]);
+$('#cancel').onclick = () => { cancelled = true; if (asrWorker) { asrWorker.terminate(); asrWorker = null; } live('Cancelled.'); setTimeout(() => view(state.cues.length ? 'ed' : 'start'), 400); };
+$('#newBtn').onclick = () => { view('start'); };
+if (ls.get('spl-project')) { $('#resume').style.display = ''; $('#resume').onclick = () => { try { state = JSON.parse(ls.get('spl-project')); openEditor(); } catch (e) {} }; }
+
+// ---------- decode media to 16 kHz mono ----------
+async function decode(file) {
+  const buf = await file.arrayBuffer();
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+  try {
+    const ab = await ctx.decodeAudioData(buf);
+    const n = ab.numberOfChannels, len = ab.length, out = new Float32Array(len);
+    for (let c = 0; c < n; c++) { const d = ab.getChannelData(c); for (let i = 0; i < len; i++) out[i] += d[i] / n; }
+    return out;
+  } finally { ctx.close(); }
+}
+
+// ---------- main pipeline ----------
+async function run(file) {
+  if (!gpuInfo.ok) { alert('WebGPU is not available in this browser. Use Chrome or Edge on a computer.'); return; }
+  cancelled = false;
+  state = { name: file.name.replace(/\.[^.]+$/, ''), cues: [], kind: file.type.startsWith('video') || /\.(mp4|mov|mkv|webm)$/i.test(file.name) ? 'video' : 'audio' };
+  setMedia(file);
+  view('prog'); $('#progTitle').textContent = state.name;
+  document.querySelectorAll('.step').forEach(s => step(s.dataset.s, '', '')); bar(0); live('');
+  try {
+    step('decode', 'on');
+    const audio = await decode(file);
+    step('decode', 'done', fmtT(audio.length / 16000));
+    const words = await transcribe(audio);
+    if (cancelled) return;
+    const cues = C.groupWords(C.cleanWords(words), { maxSrcChars: Math.round(opt().maxChars * 1.1) });
+    if (!cues.length) throw new Error('No speech found in this file.');
+    state.cues = cues; save();
+    await translate(state.cues);
+    if (cancelled) return;
+    save(); openEditor();
+  } catch (e) {
+    console.error(e);
+    const on = document.querySelector('.step.on'); if (on) step(on.dataset.s, 'err', 'failed');
+    live('Error: ' + (e.message || e));
+    if (state.cues.length) { const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = 'Open what we have'; b.onclick = openEditor; $('#live').append(' ', b); }
+  }
+}
+
+function transcribe(audio) {
+  return new Promise((resolve, reject) => {
+    step('asrload', 'on');
+    const t0 = Date.now(); let tAsr = 0;
+    asrWorker = new Worker('./js/asr-worker.js?v=1', { type: 'module' });
+    asrWorker.onmessage = ({ data: d }) => {
+      if (d.type === 'load') { step('asrload', 'on', mb(d.loaded) + ' / ' + mb(d.total)); bar(d.loaded / d.total); }
+      else if (d.type === 'ready') { step('asrload', 'done'); step('asr', 'on', '0%'); tAsr = Date.now(); bar(0); }
+      else if (d.type === 'progress') { step('asr', 'on', Math.round(d.done * 100) + '%  ' + eta(tAsr, d.done)); bar(d.done); if (d.text) live('“' + d.text.trim().slice(-140) + '”'); }
+      else if (d.type === 'done') { step('asr', 'done', d.words.length + ' words'); asrWorker.terminate(); asrWorker = null; resolve(d.words); }
+      else if (d.type === 'error') { asrWorker.terminate(); asrWorker = null; reject(new Error(d.message)); }
+    };
+    asrWorker.onerror = e => { reject(new Error(e.message || 'Speech model failed to start')); };
+    asrWorker.postMessage({ type: 'run', audio, language: $('#lang').value, fp16: gpuInfo.f16 }, [audio.buffer]);
+  });
+}
+
+async function getEngine() {
+  const id = $('#model').value;
+  if (engine && engineId === id) return engine;
+  step('mtload', 'on');
+  const webllm = await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
+  if (engine) { try { await engine.unload(); } catch (e) {} }
+  engine = await webllm.CreateMLCEngine(id, {
+    initProgressCallback: r => { step('mtload', 'on', Math.round((r.progress || 0) * 100) + '%'); bar(r.progress || 0); live(r.text || ''); }
+  });
+  engineId = id; step('mtload', 'done'); return engine;
+}
+
+async function ask(eng, sys, user) {
+  const r = await eng.chat.completions.create({
+    messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
+    temperature: 0.2, max_tokens: 1400, extra_body: { enable_thinking: false }
+  });
+  return r.choices[0].message.content || '';
+}
+
+async function translate(cues) {
+  const o = opt();
+  const eng = await getEngine();
+  step('mt', 'on', '0 / ' + cues.length); bar(0);
+  const B = 12, t0 = Date.now();
+  for (let i = 0; i < cues.length; i += B) {
+    if (cancelled) return;
+    const batch = cues.slice(i, i + B);
+    const ctx = cues.slice(Math.max(0, i - 4), i).filter(c => c.ar || c.en);
+    let map = C.parseReply(await ask(eng, ...Object.values(C.buildPrompt(batch, ctx, o))));
+    // retry anything missing, one line at a time
+    for (const c of batch) {
+      let r = map.get(c.id);
+      if (!r) r = C.parseReply(await ask(eng, ...Object.values(C.buildPrompt([c], ctx, o)))).get(c.id);
+      if (r) { c.en = r.en; c.ar = r.ar; }
+    }
+    // shorten lines over the limit
+    const long = batch.filter(c => c.ar.length > o.maxChars || c.en.length > o.maxChars);
+    if (long.length) {
+      const P = C.buildPrompt(long, ctx, o);
+      const fix = C.parseReply(await ask(eng, P.sys, P.user + `\nThese translations are too long: ${JSON.stringify(long.map(c => ({ i: c.id, en: c.en, ar: c.ar })))}. Rewrite each to at most ${o.maxChars} characters per language, same meaning.`));
+      for (const c of long) { const r = fix.get(c.id); if (r && r.ar && r.ar.length <= c.ar.length) c.ar = r.ar; if (r && r.en && r.en.length <= c.en.length) c.en = r.en; }
+    }
+    const done = Math.min(cues.length, i + B);
+    step('mt', 'on', done + ' / ' + cues.length + '  ' + eta(t0, done / cues.length)); bar(done / cues.length);
+    live(batch[batch.length - 1].ar);
+    save();
+  }
+  step('mt', 'done');
+}
+
+async function importSRT(file) {
+  const cues = C.parseSRT(await file.text());
+  if (!cues.length) { alert('No subtitles found in that file.'); return; }
+  state = { name: file.name.replace(/\.[^.]+$/, ''), cues, kind: 'none' };
+  setMedia(null);
+  if (!gpuInfo.ok) { cues.forEach(c => { c.en = c.src; }); openEditor(); return; }
+  cancelled = false; view('prog'); $('#progTitle').textContent = state.name;
+  document.querySelectorAll('.step').forEach(s => step(s.dataset.s, '', ''));
+  ['decode', 'asrload', 'asr'].forEach(s => step(s, 'done', 'from SRT'));
+  try { await translate(state.cues); if (!cancelled) { save(); openEditor(); } }
+  catch (e) { console.error(e); step('mt', 'err', 'failed'); live('Error: ' + (e.message || e)); }
+}
+
+// ---------- editor ----------
+function setMedia(file) {
+  if (mediaURL) URL.revokeObjectURL(mediaURL);
+  mediaURL = file ? URL.createObjectURL(file) : null;
+  const st = $('#stage'); st.querySelectorAll('video,audio').forEach(e => e.remove());
+  if (!file) { mediaEl = null; st.classList.add('audio'); return; }
+  const isV = state.kind === 'video';
+  mediaEl = document.createElement(isV ? 'video' : 'audio');
+  mediaEl.src = mediaURL; mediaEl.controls = true; mediaEl.preload = 'metadata';
+  st.classList.toggle('audio', !isV);
+  if (isV) st.prepend(mediaEl); else { mediaEl.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;width:calc(100% - 24px)'; st.append(mediaEl); }
+  mediaEl.addEventListener('timeupdate', tick);
+}
+let timed = [];
+function retimed() { timed = C.retime(state.cues, { hold: opt().hold }); return timed; }
+function tick() {
+  if (!mediaEl) return;
+  const t = mediaEl.currentTime, mode = $('#show .on').dataset.v;
+  const c = timed.find(x => t >= x.start && t <= x.showEnd);
+  $('#capAr').textContent = c && mode !== 'en' ? c.ar : '';
+  $('#capEn').textContent = c && mode !== 'ar' ? c.en : '';
+  document.querySelectorAll('.cue.cur').forEach(e => e.classList.remove('cur'));
+  if (c) { const row = document.querySelector(`.cue[data-id="${c.id}"]`); if (row) { row.classList.add('cur'); if (!mediaEl.paused) row.scrollIntoView({ block: 'nearest' }); } }
+}
+document.querySelectorAll('#show button').forEach(b => b.onclick = () => { document.querySelectorAll('#show button').forEach(x => x.classList.remove('on')); b.classList.add('on'); tick(); });
+
+function openEditor() {
+  view('ed'); $('#edTitle').textContent = state.name || 'Captions';
+  if (!mediaEl) { $('#stage').classList.add('audio'); $('#capEn').textContent = 'Drop the audio or video here to preview the captions'; }
+  render();
+}
+function render() {
+  retimed();
+  const max = opt().maxChars, list = $('#list');
+  if (!state.cues.length) { list.innerHTML = '<div class="empty">No lines.</div>'; return; }
+  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const T = Object.fromEntries(timed.map(c => [c.id, c]));
+  list.innerHTML = state.cues.map((c, i) => {
+    const t = T[c.id] || c;
+    return `<div class="cue" data-id="${c.id}">
+      <div class="n">${i + 1}</div>
+      <div class="t" title="Play this line">${C.tc(t.start, '.').slice(3, 11)}<br>${C.tc(t.showEnd ?? t.end, '.').slice(3, 11)}</div>
+      <div class="body"><div class="src" title="${esc(c.src)}">${esc(c.src)}</div><div class="pair">
+      <input class="en${c.en.length > max ? ' long' : ''}" data-k="en" value="${esc(c.en)}" placeholder="English">
+      <input class="ar${c.ar.length > max ? ' long' : ''}" data-k="ar" value="${esc(c.ar)}" placeholder="العربية">
+      </div></div>
+      <button class="x" title="Delete line">×</button>
+    </div>`;
+  }).join('');
+}
+$('#list').addEventListener('input', e => {
+  const inp = e.target.closest('input'); if (!inp) return;
+  const c = state.cues.find(x => x.id == inp.closest('.cue').dataset.id);
+  c[inp.dataset.k] = inp.value; inp.classList.toggle('long', inp.value.length > opt().maxChars);
+  retimed(); save();
+});
+$('#list').addEventListener('click', e => {
+  const row = e.target.closest('.cue'); if (!row) return;
+  const id = +row.dataset.id;
+  if (e.target.classList.contains('x')) { state.cues = state.cues.filter(c => c.id !== id); save(); render(); return; }
+  if (e.target.classList.contains('t') && mediaEl) { const c = timed.find(x => x.id === id) || state.cues.find(x => x.id === id); mediaEl.currentTime = c.start; mediaEl.play(); }
+});
+// dropping media on the editor attaches it for preview
+$('#stage').addEventListener('dragover', e => e.preventDefault());
+$('#stage').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return; state.kind = f.type.startsWith('video') ? 'video' : 'audio'; setMedia(f); $('#capEn').textContent = ''; });
+
+function save() { try { ls.set('spl-project', JSON.stringify({ name: state.name, cues: state.cues, kind: state.kind })); } catch (e) {} }
+function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+const base = () => (state.name || 'captions').replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'captions';
+$('#dlAr').onclick = () => download(base() + '_AR.srt', C.toSRT(retimed(), 'ar'));
+$('#dlEn').onclick = () => download(base() + '_EN.srt', C.toSRT(retimed(), 'en'));
+$('#dlSrc').onclick = () => download(base() + '_original.srt', C.toSRT(retimed().map(c => ({ ...c, src: c.src })), 'src'));
+$('#dlTxt').onclick = () => {
+  const t = retimed();
+  download(base() + '.txt', '\uFEFF' + t.map(c => `[${C.tc(c.start, '.').slice(0, 8)}]\r\n${C.oneLine(c.en)}\r\n${C.oneLine(c.ar)}`).join('\r\n\r\n') + '\r\n');
+};
+$('#retr').onclick = async () => {
+  if (!gpuInfo.ok) return;
+  cancelled = false; view('prog'); document.querySelectorAll('.step').forEach(s => step(s.dataset.s, '', ''));
+  ['decode', 'asrload', 'asr'].forEach(s => step(s, 'done', 'kept'));
+  try { await translate(state.cues); save(); openEditor(); } catch (e) { step('mt', 'err', 'failed'); live('Error: ' + (e.message || e)); }
+};
+</script>
+</body>
+</html>
