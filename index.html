@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797693337">
+<meta name="spl-build" content="1797693544">
 <link rel="icon" href="assets/rsl_logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -37,7 +37,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .gpu i{width:8px;height:8px;border-radius:50%;background:var(--mut)}
 .gpu.ok i{background:var(--green);box-shadow:0 0 10px var(--green)}.gpu.err i{background:var(--red)}
 main{padding:28px;max-width:1500px;margin:0 auto;display:grid;grid-template-columns:340px 1fr;gap:24px;align-items:start}
-@media (max-width:960px){main{grid-template-columns:1fr;padding:16px}main>section{order:-1}main>aside{margin-top:16px}.top{flex-wrap:wrap;gap:12px;padding:12px 16px}.modes{order:3;width:100%}.modes button{flex:1}.gpu{margin-left:auto}#chat{position:static;box-shadow:none}}
+@media (max-width:960px){main{grid-template-columns:1fr;padding:16px}main>section{order:-1}main>aside{margin-top:16px}.top{flex-wrap:wrap;gap:12px;padding:12px 16px;position:relative}.modes{order:3;width:100%}.modes button{flex:1}.gpu{margin-left:auto}#chat{position:static!important;box-shadow:none!important}.cue .pair{grid-template-columns:1fr!important}.cue{grid-template-columns:22px 66px 1fr 20px!important;gap:6px!important}}
 .panel{background:linear-gradient(160deg,var(--panel2),var(--panel) 60%);border:1px solid var(--line);border-radius:22px;padding:20px}
 .panel+.panel{margin-top:16px}
 .panel h3{margin:0 0 14px;font:900 15px/1 var(--head);text-transform:uppercase;display:flex;align-items:center;gap:10px}
@@ -131,6 +131,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .chatin input{flex:1;background:var(--deep);border:1px solid var(--line2);border-radius:999px;padding:12px 16px;outline:none}
 .chatin input:focus{border-color:#fff}
 .chatin input[dir=auto]{unicode-bidi:plaintext}
+@media (min-width:961px){#ed .player{position:sticky;top:96px;z-index:4;background:var(--panel);border-radius:16px}}
+@media (max-width:960px){#ed .player{position:sticky;top:6px;z-index:4;box-shadow:0 12px 28px rgba(0,0,0,.7);border-radius:16px}body.short #ed .stage video,body.short #ed .stage{max-height:40vh}}
 #gate{position:fixed;inset:0;z-index:50;background:radial-gradient(900px 500px at 0% 100%,rgba(31,46,74,.45),transparent 60%),#000;display:grid;place-items:center;padding:20px}
 #gate form{width:min(360px,100%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
 #gate img{width:96px;height:96px;object-fit:contain;margin-bottom:6px}
@@ -252,14 +254,14 @@ Benzema = بنزيمة</textarea>
       <div class="panel" id="chat"><h3>Fix it in chat</h3>
         <div id="msgs"><div class="msg bot">Tell me what to fix, like you'd tell an editor.
 اكتب التعديل زي: «اكتب ديميرال مو دميرال» أو «السطر 12 خله: …» أو «الترجمة متأخرة نص ثانية»</div></div>
-        <form class="chatin" id="chatForm"><input id="chatIn" dir="auto" placeholder="Upload a file first, then tell me what to fix" autocomplete="off" disabled><button class="btn pri" type="submit" id="chatBtn" disabled>Fix</button></form>
+        <form class="chatin" id="chatForm"><input id="chatIn" dir="auto" placeholder="Tell me what to fix · اكتب التعديل" autocomplete="off"><button class="btn pri" type="submit" id="chatBtn">Fix</button></form>
       </div>
   </section>
 </main>
 
 <script type="module">
-import * as C from './js/core.js?v=1797693337';
-import * as V from './js/captions.js?v=1797693337';
+import * as C from './js/core.js?v=1797693544';
+import * as V from './js/captions.js?v=1797693544';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -342,8 +344,8 @@ const opt = () => ({ maxChars: mode === 'short' ? (+$('#maxs').value || 28) : (+
 
 // ---------- UI helpers ----------
 function view(v) {
-  const on = v === 'ed' && state.cues.length; $('#chatIn').disabled = !on; $('#chatBtn').disabled = !on;
-  $('#chatIn').placeholder = on ? 'e.g. اكتب ديميرال مو دميرال · line 12 should say … · captions are 0.3s late' : 'Upload a file first, then tell me what to fix'; $('#start').style.display = v === 'start' ? '' : 'none'; $('#prog').style.display = v === 'prog' ? 'block' : 'none'; $('#ed').style.display = v === 'ed' ? 'block' : 'none'; }
+  const on = v === 'ed' && state.cues.length;
+  $('#chatIn').placeholder = on ? 'e.g. اكتب ديميرال مو دميرال · line 12 should say … · captions are 0.3s late' : 'Tell me what to fix · اكتب التعديل'; $('#start').style.display = v === 'start' ? '' : 'none'; $('#prog').style.display = v === 'prog' ? 'block' : 'none'; $('#ed').style.display = v === 'ed' ? 'block' : 'none'; }
 function step(name, st, info = '') {
   const el = document.querySelector(`.step[data-s="${name}"]`); if (!el) return;
   el.className = 'step ' + (st || ''); el.querySelector('small').textContent = info;
@@ -436,7 +438,7 @@ function transcribe(audio) {
   return new Promise((resolve, reject) => {
     step('asrload', 'on');
     const t0 = Date.now(); let tAsr = 0;
-    asrWorker = new Worker('./js/asr-worker.js?v=1797693337', { type: 'module' });
+    asrWorker = new Worker('./js/asr-worker.js?v=1797693544', { type: 'module' });
     asrWorker.onmessage = ({ data: d }) => {
       if (d.type === 'load') { step('asrload', 'on', mb(d.loaded) + ' / ' + mb(d.total)); bar(d.loaded / d.total); }
       else if (d.type === 'ready') { step('asrload', 'done'); step('asr', 'on', '0%'); tAsr = Date.now(); bar(0); }
@@ -685,7 +687,7 @@ $('#chatForm').onsubmit = async e => {
   e.preventDefault();
   const msg = $('#chatIn').value.trim(); if (!msg) return;
   $('#chatIn').value = ''; say(msg, 'me');
-  if (!state.cues.length) { say('Open a file first.'); return; }
+  if (!state.cues.length || $('#ed').style.display !== 'block') { say('Upload a video first, then tell me what to fix. ارفع الفيديو أول، بعدين اكتب التعديل.'); return; }
   undoStack.push(JSON.parse(JSON.stringify(state.cues)));
   const thinking = say('…');
   try {
