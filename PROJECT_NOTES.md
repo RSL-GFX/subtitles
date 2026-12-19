@@ -1,0 +1,39 @@
+# SPL Studio: project notes (handoff)
+
+Read this first in any new chat about SPL Studio, GFX or Captions.
+
+## Sites (GitHub Pages, org `RSL-GFX`)
+| Site | URL | Repo | Main file |
+|---|---|---|---|
+| **SPL Studio** home (two cards: GFX, Captions) | https://rsl-gfx.github.io | `RSL-GFX/rsl-gfx.github.io` | `index.html` |
+| **GFX** (match graphics) | https://rsl-gfx.github.io/gfx.html | `RSL-GFX/rsl-gfx.github.io` | `gfx.html` (moved from index.html; data in `data/`, auto-updated by a GitHub Action every 10 min: rebase before pushing) |
+| **Captions** | https://rsl-gfx.github.io/subtitles/ | `RSL-GFX/subtitles` | `index.html`, `js/` |
+
+- All three share one team password gate (SHA-256 hash in `<meta name="rsl-pass">`, stored in localStorage `rsl-pass`).
+- Naming: big brand **SPL Studio**; tools are **GFX** and **Captions** (each shows "← SPL Studio" link). No club names in generic UI copy.
+- Fonts: Lama Sans only (Arabic too). Arabic-capable files: `LamaSans-Medium.otf`, `Light`, `MediumCondensed`, `BlackCondensed`, `ExtraBoldExpanded`, `BlackExpanded`.
+- Captions page self-reloads when a newer build exists (`<meta name="spl-build">` + `?v=` on JS). Bump the build number on every push.
+
+## Captions: how it works (all on the user's computer, nothing uploaded; user decided NO cloud)
+Chrome/Edge with WebGPU required (Safari reloads the tab from memory pressure; phones not supported).
+1. Decode audio 16 kHz mono.
+2. **Voice detector** (`js/vad-worker.js`, Silero VAD + bundled onnxruntime-web in `js/vendor/ort/`, CPU) → exact speech segments.
+3. **Speech-to-text** (`js/asr-worker.js`, Whisper large-v3-turbo timestamped via transformers.js 4.3.2, WebGPU). transformers.js silently defaults to English if no language is given, so we **detect language per 30 s window** ourselves (`detectLang`).
+4. `core.js`: `cleanWords` → `groupWords` (short: ≤40 chars, ≤4 s, complete phrases) → `snapToSpeech` (moves line start/end onto VAD boundaries; Whisper word times drift up to ~1 s) → `retime` (hold 0.5 s after speech, close gaps < 0.8 s, no overlaps).
+5. Translation with WebLLM (Qwen3.5 9B / 4B / 2B auto-picked by memory, steps down if loading fails). Prompt in `core.js` `buildPrompt`: football terms, Saudi name mishearings, broken-English-by-meaning, chant names. Short videos: one caption per item with context.
+6. Caption language is automatic: Arabic speech → English captions; otherwise Arabic captions.
+7. Burn-in export with mediabunny (`js/captions.js`, vendored): **house style = Lama Sans Medium, white, on a 70% black rounded box, always one line** (shrinks to fit). Per-format defaults: 9:16 size 4.6% of width at 72% height; 4:5 4.4% at 79%; 16:9 1.75% at 88%. Users can only change language, size and position (+ reset). No final full stop.
+8. Chat ("Fix it in chat"): plain-language corrections → JSON ops (replace/set/retranslate/shift/delete), with Undo. Name fixes saved to a hidden glossary.
+9. Manual editing list is behind the "✎ Edit lines manually" toggle (closed by default).
+
+Tabs: **Short video** (first, default: captions on video) and **Long video** (audio → AR/EN SRT + TXT).
+
+## Test results (19 Dec 2026, on the owner's Mac in Chrome)
+- `Reels05.mp4` (English, 9:16, Demiral): Arabic captions good; timing on speech onsets. Approved direction.
+- `DNA_Ittihad.mp4` (Arabic, 4:5): now detected as Arabic → English captions; understandable but rough on chants/commentary. Owner said Arabic→English can be edited manually.
+- Debug: raw words in localStorage `spl-debug-words`; project in `spl-project`.
+
+## Open items / ideas
+- Test on a real ThinkPad in Chrome (auto model choice is untested there).
+- Arabic→English quality on noisy Saudi-dialect audio.
+- Long-video tab: apply the same VAD snapping (already used) and re-check.
