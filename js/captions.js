@@ -25,7 +25,7 @@ const isAr = t => /[\u0600-\u06FF]/.test(t);
 // size = % of the frame's short side; pos = % from top for the line's centre.
 // Always ONE line: if the text is too wide, the font shrinks until it fits (down to 55%).
 export function drawCaption(ctx, W, H, text, st) {
-  text = String(text || '').replace(/\s+/g, ' ').trim();
+  text = String(text || '').replace(/\s+/g, ' ').trim().replace(/(?<![.…])[.۔]$/, ''); // no full stop at the end of a caption
   if (!text) return;
   const f = FONTS.medium; // house style: always Lama Sans Medium
   const d = formatDefaults(W, H);
