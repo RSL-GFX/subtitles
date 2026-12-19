@@ -1,5 +1,5 @@
 // Speech-to-text in the browser: Whisper large-v3-turbo (word timestamps) on WebGPU via transformers.js.
-import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/+esm';
+import { pipeline, env, Tensor } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/+esm';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
@@ -37,13 +37,15 @@ self.onmessage = async ({ data }) => {
     const SR = 16000, WIN = 30 * SR;
     // Process in 30 s windows cut at quiet points, so progress is visible and timestamps stay exact.
     const cuts = quietCuts(audio, SR, WIN);
-    const words = [];
+    const words = [], langs = [];
     for (let k = 0; k < cuts.length - 1; k++) {
       const a = cuts[k], b = cuts[k + 1];
       const slice = audio.subarray(a, b);
       if (rms(slice) < 0.003) { postMessage({ type: 'progress', done: b / audio.length }); continue; }
-      const opts = { return_timestamps: 'word', task: 'transcribe' };
-      if (data.language && data.language !== 'auto') opts.language = data.language;
+      // the library assumes English when no language is given, so detect it ourselves for each window
+      const lang = data.language && data.language !== 'auto' ? data.language : await detectLang(p, slice);
+      langs.push(lang);
+      const opts = { return_timestamps: 'word', task: 'transcribe', language: lang };
       const out = await p(slice, opts);
       const off = a / SR;
       for (const c of out.chunks || []) {
@@ -53,7 +55,7 @@ self.onmessage = async ({ data }) => {
       }
       postMessage({ type: 'progress', done: b / audio.length, words: words.length, text: out.text });
     }
-    postMessage({ type: 'done', words });
+    postMessage({ type: 'done', words, langs });
   } catch (e) {
     postMessage({ type: 'error', message: String(e && e.message || e) });
   }
@@ -76,4 +78,21 @@ function quietCuts(a, SR, WIN) {
   }
   cuts.push(a.length);
   return cuts;
+}
+
+// Whisper predicts the spoken language as its first token; read it directly.
+const LANGS = new Set(['en', 'ar', 'tr', 'pt', 'es', 'fr', 'it', 'de', 'nl', 'hr', 'sr', 'bs', 'ru', 'uk', 'pl', 'cs', 'ko', 'ja', 'zh', 'fa', 'ur', 'hi', 'sw', 'ha', 'yo', 'am', 'so', 'el', 'ro', 'hu', 'sv', 'no', 'da', 'fi', 'id', 'ms', 'he', 'sq', 'ka', 'az', 'uz', 'bg', 'sk', 'sl', 'mk', 'ca']);
+async function detectLang(p, slice) {
+  try {
+    const gc = p.model.generation_config, inputs = await p.processor(slice);
+    const ids = new Tensor('int64', BigInt64Array.from([BigInt(gc.decoder_start_token_id)]), [1, 1]);
+    const out = await p.model({ ...inputs, decoder_input_ids: ids });
+    const V = out.logits.dims[out.logits.dims.length - 1], d = out.logits.data, base = d.length - V;
+    let best = 'en', bv = -Infinity;
+    for (const [tok, id] of Object.entries(gc.lang_to_id || {})) {
+      const code = tok.slice(2, -2); if (!LANGS.has(code)) continue;
+      const v = Number(d[base + id]); if (v > bv) { bv = v; best = code; }
+    }
+    return best;
+  } catch (e) { console.warn('language detection failed', e); return 'en'; }
 }

@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797691982">
+<meta name="spl-build" content="1797692207">
 <link rel="icon" href="assets/rsl_logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -258,8 +258,8 @@ Benzema = بنزيمة</textarea>
 </main>
 
 <script type="module">
-import * as C from './js/core.js?v=1797691982';
-import * as V from './js/captions.js?v=1797691982';
+import * as C from './js/core.js?v=1797692207';
+import * as V from './js/captions.js?v=1797692207';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -401,7 +401,7 @@ async function run(file) {
     if (segs) cues = C.snapToSpeech(cues, segs);
     // Arabic speech -> English captions; anything else -> Arabic captions
     const arChars = cues.map(c => c.src).join(' ').replace(/[^\u0600-\u06FF]/g, '').length, allChars = cues.map(c => c.src).join('').replace(/\s/g, '').length || 1;
-    state.arabicSpeech = arChars / allChars > 0.5;
+    state.arabicSpeech = arChars / allChars > 0.5 || (state.langs || []).filter(l => l === 'ar').length > (state.langs || []).length / 2;
     setCapLang(state.arabicSpeech ? 'en' : 'ar');
     state.cues = cues; save();
     await translate(state.cues);
@@ -436,12 +436,12 @@ function transcribe(audio) {
   return new Promise((resolve, reject) => {
     step('asrload', 'on');
     const t0 = Date.now(); let tAsr = 0;
-    asrWorker = new Worker('./js/asr-worker.js?v=1797691982', { type: 'module' });
+    asrWorker = new Worker('./js/asr-worker.js?v=1797692207', { type: 'module' });
     asrWorker.onmessage = ({ data: d }) => {
       if (d.type === 'load') { step('asrload', 'on', mb(d.loaded) + ' / ' + mb(d.total)); bar(d.loaded / d.total); }
       else if (d.type === 'ready') { step('asrload', 'done'); step('asr', 'on', '0%'); tAsr = Date.now(); bar(0); }
       else if (d.type === 'progress') { step('asr', 'on', Math.round(d.done * 100) + '%  ' + eta(tAsr, d.done)); bar(d.done); if (d.text) live('“' + d.text.trim().slice(-140) + '”'); }
-      else if (d.type === 'done') { step('asr', 'done', d.words.length + ' words'); asrWorker.terminate(); asrWorker = null; resolve(d.words); }
+      else if (d.type === 'done') { state.langs = d.langs; step('asr', 'done', d.words.length + ' words · ' + [...new Set(d.langs || [])].join('/')); asrWorker.terminate(); asrWorker = null; resolve(d.words); }
       else if (d.type === 'error') { asrWorker.terminate(); asrWorker = null; reject(new Error(d.message)); }
     };
     asrWorker.onerror = e => { reject(new Error(e.message || 'Speech model failed to start')); };
