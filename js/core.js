@@ -37,41 +37,54 @@ export function cleanWords(words) {
 }
 
 // ---------- grouping words into short source lines ----------
-// Breaks on sentence punctuation, on pauses, and by length, so each Arabic line stays one short line.
+// 1) cut at sentence ends and pauses; 2) split long sentences at the most natural point
+// (comma, conjunction, pause), keeping halves balanced; 3) merge tiny fragments.
+const CONJ = new Set(['and','but','because','so','that','if','when','which','who','or','then','after','before','while','where','like','to','for','with','و','لكن','لأن','ثم','عندما','e','mas','porque','que','pero','ve','ama','çünkü','et','mais','parce','und','aber','weil']);
 export function groupWords(words, opt = {}) {
-  const maxChars = opt.maxSrcChars ?? 46;   // source-language chars per cue (Arabic ends up similar)
+  const maxChars = opt.maxSrcChars ?? 46;
   const maxDur = opt.maxDur ?? 5.5;
   const pause = opt.pause ?? 0.55;
-  const cues = [];
-  let cur = [];
-  const flush = () => { if (cur.length) cues.push(cur); cur = []; };
-  const len = arr => arr.map(x => x.text).join(' ').length;
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i];
+  const L = arr => arr.reduce((n, w) => n + w.text.length + 1, -1);
+  const lower = t => t.toLowerCase().replace(/[^\p{L}]/gu, '');
+  // 1. phrases
+  const phrases = []; let cur = [];
+  for (const w of words) {
     if (cur.length) {
-      const prev = cur[cur.length - 1];
-      const gap = w.start - prev.end;
-      const ends = /[.!?؟…]["')\]]*$/.test(prev.text);
-      const comma = /[,،;:]["')\]]*$/.test(prev.text);
-      const tooLong = len(cur) + 1 + w.text.length > maxChars || w.end - cur[0].start > maxDur;
-      if (gap > pause || ends || tooLong || (comma && len(cur) > maxChars * 0.45)) {
-        // avoid leaving a dangling 1-word tail: if too long but the cue is tiny, still flush
-        flush();
-      }
+      const p = cur[cur.length - 1];
+      if (w.start - p.end > pause || /[.!?؟…]["')\]]*$/.test(p.text)) { phrases.push(cur); cur = []; }
     }
     cur.push(w);
   }
-  flush();
-  // merge orphan single short words into a neighbour when they touch it
+  if (cur.length) phrases.push(cur);
+  // 2. split long phrases
   const out = [];
-  for (const c of cues) {
-    const last = out[out.length - 1];
-    if (last && c.length === 1 && c[0].start - last[last.length - 1].end < 0.3 &&
-        len(last) + 1 + c[0].text.length <= maxChars + 8 && !/[.!?؟]$/.test(last[last.length - 1].text)) {
-      last.push(c[0]);
-    } else out.push(c);
+  const split = ph => {
+    const len = L(ph), dur = ph[ph.length - 1].end - ph[0].start;
+    if ((len <= maxChars && dur <= maxDur) || ph.length < 2) { out.push(ph); return; }
+    let best = 1, bestS = -Infinity;
+    for (let k = 1; k < ph.length; k++) {
+      const left = L(ph.slice(0, k)), right = len - left - 1;
+      let sc = -Math.abs(left - right) / len * 6;                 // balance
+      if (/[,،;:]["')\]]*$/.test(ph[k - 1].text)) sc += 4;       // after a comma
+      if (CONJ.has(lower(ph[k].text))) sc += 2;                  // before a conjunction
+      sc += Math.min(1, Math.max(0, ph[k].start - ph[k - 1].end)) * 5; // at a pause
+      if (k === 1 || k === ph.length - 1) sc -= 3;               // no one-word halves
+      if (CONJ.has(lower(ph[k - 1].text))) sc -= 2;              // don't end a line on "and"
+      if (sc > bestS) { bestS = sc; best = k; }
+    }
+    split(ph.slice(0, best)); split(ph.slice(best));
+  };
+  phrases.forEach(split);
+  // 3. merge tiny fragments ("you know,", "Yeah") into a touching neighbour when it fits
+  const merged = [];
+  for (const c of out) {
+    const last = merged[merged.length - 1];
+    if (last && (L(c) < 14 || L(last) < 14) && c[0].start - last[last.length - 1].end < 0.35 &&
+        L(last) + 1 + L(c) <= maxChars * 1.15 && c[c.length - 1].end - last[0].start <= maxDur + 1 &&
+        !/[.!?؟]["')\]]*$/.test(last[last.length - 1].text)) last.push(...c);
+    else merged.push([...c]);
   }
-  return out.map((c, i) => ({
+  return merged.map((c, i) => ({
     id: i,
     start: c[0].start,
     end: c[c.length - 1].end,
