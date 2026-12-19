@@ -1,8 +1,6 @@
 // Burned-in captions: one renderer used for both the live preview and the exported MP4.
 export const FONTS = {
-  black: { name: 'Lama Black Condensed', file: 'assets/fonts/LamaSans-BlackCondensed.otf', label: 'Black Condensed' },
-  xbold: { name: 'Lama ExtraBold Expanded', file: 'assets/fonts/LamaSans-ExtraBoldExpanded.otf', label: 'ExtraBold Expanded' },
-  medium: { name: 'Lama Medium Condensed', file: 'assets/fonts/LamaSans-MediumCondensed.otf', label: 'Medium Condensed' },
+  medium: { name: 'Lama Sans Medium Cap', file: 'assets/fonts/LamaSans-Medium.otf', label: 'Lama Sans Medium' },
 };
 let fontsReady = null;
 export function loadFonts() {
@@ -12,7 +10,7 @@ export function loadFonts() {
   return fontsReady;
 }
 
-export const DEFAULT_STYLE = { font: 'black', size: 6.2, pos: 78, look: 'shadow', color: '#ffffff', lang: 'ar' };
+export const DEFAULT_STYLE = { font: 'medium', size: 4.6, pos: 80, look: 'box', color: '#ffffff', lang: 'ar' };
 
 const isAr = t => /[\u0600-\u06FF]/.test(t);
 
@@ -21,9 +19,9 @@ const isAr = t => /[\u0600-\u06FF]/.test(t);
 export function drawCaption(ctx, W, H, text, st) {
   text = String(text || '').replace(/\s+/g, ' ').trim();
   if (!text) return;
-  const f = FONTS[st.font] || FONTS.black;
+  const f = FONTS.medium; // house style: always Lama Sans Medium
   const base = Math.min(W, H) * st.size / 100;
-  const maxW = W * 0.9;
+  const maxW = W * 0.86;
   let px = base;
   ctx.font = `${px}px "${f.name}"`;
   let w = ctx.measureText(text).width;
@@ -33,20 +31,13 @@ export function drawCaption(ctx, W, H, text, st) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  if (st.look === 'box') {
-    const padX = px * 0.45, padY = px * 0.28, h = px * 1.35;
-    ctx.fillStyle = 'rgba(0,0,0,0.78)';
-    roundRect(ctx, x - w / 2 - padX, y - h / 2 - padY / 2, w + padX * 2, h + padY, px * 0.22);
-    ctx.fill();
-  } else if (st.look === 'outline') {
-    ctx.strokeStyle = 'rgba(0,0,0,0.95)'; ctx.lineWidth = px * 0.16;
-    ctx.strokeText(text, x, y);
-  } else {
-    ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = px * 0.35; ctx.shadowOffsetY = px * 0.06;
-  }
+  // house style: black box with rounded corners, always
+  const padX = px * 0.6, h = px * 1.6;
+  ctx.fillStyle = 'rgba(0,0,0,0.88)';
+  roundRect(ctx, x - w / 2 - padX, y - h / 2, w + padX * 2, h, h * 0.32);
+  ctx.fill();
   ctx.fillStyle = st.color || '#fff';
   ctx.fillText(text, x, y);
-  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
 }
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);

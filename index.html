@@ -6,7 +6,7 @@
 <title>SPL Captions</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797686792">
+<meta name="spl-build" content="1797686956">
 <link rel="icon" href="assets/rsl_logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Readex+Pro:wght@300..700&display=swap" rel="stylesheet">
@@ -181,17 +181,13 @@ Benzema = بنزيمة</textarea>
       <h3>Caption style</h3>
       <label class="f">Caption language (one line)</label>
       <div class="seg" id="capLang"><button data-v="ar" class="on">العربية</button><button data-v="en">English</button></div>
-      <label class="f">Font: Lama Sans</label>
-      <div class="seg" id="capFont"><button data-v="black" class="on">Black Cond.</button><button data-v="xbold">ExtraBold Exp.</button><button data-v="medium">Medium</button></div>
-      <label class="f">Look</label>
-      <div class="seg" id="capLook"><button data-v="shadow" class="on">Shadow</button><button data-v="box">Box</button><button data-v="outline">Outline</button></div>
       <div class="row2">
-        <div><label class="f">Size</label><input type="range" id="capSize" min="3.5" max="10" step="0.1" value="6.2"></div>
-        <div><label class="f">Position</label><input type="range" id="capPos" min="10" max="92" step="1" value="78"></div>
+        <div><label class="f">Size</label><input type="range" id="capSize" min="3" max="7" step="0.1" value="4.6"></div>
+        <div><label class="f">Position</label><input type="range" id="capPos" min="10" max="92" step="1" value="80"></div>
       </div>
       <label class="f">Colour</label>
       <div class="seg" id="capColor"><button data-v="#ffffff" class="on">White</button><button data-v="#DBA51F">Gold</button><button data-v="#72B52B">Green</button></div>
-      <p class="hint">Always one line: long lines shrink to fit the frame.</p>
+      <p class="hint">House style: Lama Sans Medium on a black rounded box, always one line.</p>
     </div>
     <div class="panel">
       <h3>How it works</h3>
@@ -260,8 +256,8 @@ Benzema = بنزيمة</textarea>
 </main>
 
 <script type="module">
-import * as C from './js/core.js?v=1797686792';
-import * as V from './js/captions.js?v=1797686792';
+import * as C from './js/core.js?v=1797686956';
+import * as V from './js/captions.js?v=1797686956';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -298,14 +294,14 @@ function setMode(m) {
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.m));
 setMode(mode);
 // caption style
-const style = Object.assign({}, V.DEFAULT_STYLE, JSON.parse(ls.get('spl-style') || '{}'));
-const segMap = { capLang: 'lang', capFont: 'font', capLook: 'look', capColor: 'color' };
+const style = Object.assign({}, V.DEFAULT_STYLE, JSON.parse(ls.get('spl-style2') || '{}'), { font: 'medium', look: 'box' });
+const segMap = { capLang: 'lang', capColor: 'color' };
 for (const [id, k] of Object.entries(segMap)) {
   const box = $('#' + id);
   box.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === style[k]); b.onclick = () => { style[k] = b.dataset.v; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); saveStyle(); }; });
 }
 for (const [id, k] of [['capSize', 'size'], ['capPos', 'pos']]) { $('#' + id).value = style[k]; $('#' + id).oninput = e => { style[k] = +e.target.value; saveStyle(); }; }
-function saveStyle() { ls.set('spl-style', JSON.stringify(style)); drawPreview(); }
+function saveStyle() { ls.set('spl-style2', JSON.stringify(style)); drawPreview(); }
 V.loadFonts().then(() => drawPreview()).catch(() => {});
 for (const id of ['lang', 'model', 'maxc', 'maxs', 'hold', 'gloss']) {
   const el = $('#' + id), v = ls.get('spl-' + id); if (v != null) el.value = v;
@@ -398,7 +394,7 @@ function transcribe(audio) {
   return new Promise((resolve, reject) => {
     step('asrload', 'on');
     const t0 = Date.now(); let tAsr = 0;
-    asrWorker = new Worker('./js/asr-worker.js?v=1797686792', { type: 'module' });
+    asrWorker = new Worker('./js/asr-worker.js?v=1797686956', { type: 'module' });
     asrWorker.onmessage = ({ data: d }) => {
       if (d.type === 'load') { step('asrload', 'on', mb(d.loaded) + ' / ' + mb(d.total)); bar(d.loaded / d.total); }
       else if (d.type === 'ready') { step('asrload', 'done'); step('asr', 'on', '0%'); tAsr = Date.now(); bar(0); }
