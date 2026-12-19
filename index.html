@@ -103,6 +103,32 @@ audio{width:100%}
 .empty{color:var(--mut);text-align:center;padding:30px}
 .note{background:rgba(219,165,31,.08);border:1px solid rgba(219,165,31,.35);color:#f3d68a;border-radius:12px;padding:10px 12px;font-size:12px;margin-top:12px}
 .note.err{background:rgba(229,45,44,.08);border-color:rgba(229,45,44,.4);color:#ffb3b1}
+
+.modes{display:flex;gap:4px;background:var(--panel);padding:5px;border-radius:999px;border:1px solid var(--line)}
+.modes button{background:none;border:0;padding:9px 18px;border-radius:999px;cursor:pointer;color:var(--mut);font:900 12px/1 var(--head);text-transform:uppercase;letter-spacing:.03em}
+.modes button.on{background:#fff;color:#000}
+.modes button small{display:block;font:500 9px/1 var(--sans);letter-spacing:.08em;margin-top:3px;opacity:.7;text-transform:none}
+.short-only{display:none}body.short .short-only{display:block}body.short .long-only{display:none}
+.vwrap{position:relative;display:inline-block;max-width:100%;line-height:0}.vwrap video{display:block;max-width:100%}
+.vwrap canvas{position:absolute;left:0;top:0;width:100%;height:calc(100% - 0px);pointer-events:none}
+body.short .stage{aspect-ratio:auto;max-height:64vh;background:#000}
+body.short .stage video{max-height:64vh;width:auto;max-width:100%}
+body.short .caps{display:none}
+.seg{display:flex;gap:4px;background:var(--deep);padding:4px;border-radius:12px;border:1px solid var(--line2)}
+.seg button{flex:1;background:none;border:0;padding:8px 6px;border-radius:9px;cursor:pointer;color:var(--mut);font-size:12px}
+.seg button.on{background:#fff;color:#000;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--gold)}
+/* chat */
+#chat{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+#msgs{display:flex;flex-direction:column;gap:8px;max-height:220px;overflow:auto;margin-bottom:10px}
+.msg{max-width:80%;padding:8px 12px;border-radius:14px;font-size:13px;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:#fff;color:#000;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--deep);border:1px solid var(--line2);border-bottom-left-radius:4px}
+.msg.bot button{margin-top:6px}
+.chatin{display:flex;gap:8px}
+.chatin input{flex:1;background:var(--deep);border:1px solid var(--line2);border-radius:999px;padding:12px 16px;outline:none}
+.chatin input:focus{border-color:#fff}
+.chatin input[dir=auto]{unicode-bidi:plaintext}
 #gate{position:fixed;inset:0;z-index:50;background:radial-gradient(900px 500px at 0% 100%,rgba(31,46,74,.45),transparent 60%),#000;display:grid;place-items:center;padding:20px}
 #gate form{width:min(360px,100%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
 #gate img{width:96px;height:96px;object-fit:contain;margin-bottom:6px}
@@ -115,6 +141,7 @@ audio{width:100%}
 <body>
 <header class="top">
   <div class="brand"><img src="assets/rsl_logo.png" alt=""><div><b>SPL Captions</b><small>Any language → English + العربية</small></div></div>
+  <div class="modes" id="modes"><button data-m="long" class="on">Long video<small>Audio → SRT</small></button><button data-m="short">Short video<small>Captions on video</small></button></div>
   <div class="gpu" id="gpu"><i></i><span>Checking GPU…</span></div>
 </header>
 
@@ -138,7 +165,8 @@ audio{width:100%}
         <option value="Qwen3.5-4B-q4f16_1-MLC">Light: 4B model (needs ~4 GB GPU)</option>
       </select>
       <div class="row2">
-        <div><label class="f">Max chars / line</label><input id="maxc" type="number" min="24" max="60" value="42"></div>
+        <div class="long-only"><label class="f">Max chars / line</label><input id="maxc" type="number" min="24" max="60" value="42"></div>
+        <div class="short-only"><label class="f">Max chars / line</label><input id="maxs" type="number" min="16" max="40" value="28"></div>
         <div><label class="f">Hold after speech</label><input id="hold" type="number" min="0" max="1.5" step="0.1" value="0.5"></div>
       </div>
       <label class="f">Names &amp; spellings</label>
@@ -150,6 +178,22 @@ Ronaldo = رونالدو
 Benzema = بنزيمة</textarea>
       <p class="hint">One per line: <code>Name = الاسم</code>. Used every time.</p>
     </div>
+    <div class="panel short-only">
+      <h3>Caption style</h3>
+      <label class="f">Caption language (one line)</label>
+      <div class="seg" id="capLang"><button data-v="ar" class="on">العربية</button><button data-v="en">English</button></div>
+      <label class="f">Font: Lama Sans</label>
+      <div class="seg" id="capFont"><button data-v="black" class="on">Black Cond.</button><button data-v="xbold">ExtraBold Exp.</button><button data-v="medium">Medium</button></div>
+      <label class="f">Look</label>
+      <div class="seg" id="capLook"><button data-v="shadow" class="on">Shadow</button><button data-v="box">Box</button><button data-v="outline">Outline</button></div>
+      <div class="row2">
+        <div><label class="f">Size</label><input type="range" id="capSize" min="3.5" max="10" step="0.1" value="6.2"></div>
+        <div><label class="f">Position</label><input type="range" id="capPos" min="10" max="92" step="1" value="78"></div>
+      </div>
+      <label class="f">Colour</label>
+      <div class="seg" id="capColor"><button data-v="#ffffff" class="on">White</button><button data-v="#DBA51F">Gold</button><button data-v="#72B52B">Green</button></div>
+      <p class="hint">Always one line: long lines shrink to fit the frame.</p>
+    </div>
     <div class="panel">
       <h3>How it works</h3>
       <p class="hint" style="margin:0">Everything runs on this computer: nothing is uploaded. The first run downloads the AI models once (about 1.5 GB for speech, 3–6 GB for translation); after that they load from cache. Use Chrome or Edge on a computer with a decent graphics card.</p>
@@ -159,9 +203,10 @@ Benzema = بنزيمة</textarea>
   <section>
     <div class="panel" id="start">
       <div id="drop">
-        <b>Drop audio or video</b>
-        <p>MP3, WAV, M4A, MP4, MOV: interviews, reels, pressers</p>
-        <p class="ar">اسحب الملف هنا، والترجمة تطلع إنجليزي وعربي</p>
+        <b class="long-only">Drop audio or video</b><b class="short-only">Drop a short video</b>
+        <p class="long-only">MP3, WAV, M4A, MP4, MOV: interviews, pressers. You get English + Arabic SRT files.</p>
+        <p class="short-only">MP4 or MOV, up to ~3 minutes. Captions get burned onto the video in Lama Sans.</p>
+        <p class="ar long-only">اسحب الملف هنا، والترجمة تطلع إنجليزي وعربي</p><p class="ar short-only">ارفع الفيديو، والكابشن ينحط عليه سطر واحد</p>
         <input type="file" id="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.mp4,.mov,.mkv,.webm" hidden>
       </div>
       <div class="or">or</div>
@@ -193,8 +238,10 @@ Benzema = بنزيمة</textarea>
         <div class="stage" id="stage"><div class="caps"><div class="ar" id="capAr"></div><div class="en" id="capEn"></div></div></div>
       </div>
       <div class="tools">
-        <div class="tabs" id="show"><button data-v="both" class="on">Both</button><button data-v="ar">Arabic</button><button data-v="en">English</button></div>
+        <div class="tabs long-only" id="show"><button data-v="both" class="on">Both</button><button data-v="ar">Arabic</button><button data-v="en">English</button></div>
         <span class="sp"></span>
+        <button class="btn sm pri short-only" id="vidAr">Export video · AR</button>
+        <button class="btn sm short-only" id="vidEn">Export video · EN</button>
         <button class="btn sm" id="dlAr">Arabic SRT</button>
         <button class="btn sm" id="dlEn">English SRT</button>
         <button class="btn sm" id="dlTxt">TXT (both)</button>
@@ -204,12 +251,18 @@ Benzema = بنزيمة</textarea>
       </div>
       <div id="list"></div>
       <p class="hint">Click a time to play that line. Edit any line directly; orange = longer than the line limit. Everything is saved in this browser automatically.</p>
+      <div id="chat">
+        <div id="msgs"><div class="msg bot">Tell me what to fix, like you'd tell an editor.
+اكتب التعديل زي: «اكتب ديميرال مو دميرال» أو «السطر 12 خله: …» أو «الترجمة متأخرة نص ثانية»</div></div>
+        <form class="chatin" id="chatForm"><input id="chatIn" dir="auto" placeholder="e.g. Demiral = ديميرال · line 12 should say … · captions are 0.3s late" autocomplete="off"><button class="btn pri" type="submit">Fix</button></form>
+      </div>
     </div>
   </section>
 </main>
 
 <script type="module">
-import * as C from './js/core.js?v=3';
+import * as C from './js/core.js?v=4';
+import * as V from './js/captions.js?v=4';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -229,11 +282,29 @@ async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new Text
 })();
 
 // ---------- settings persistence ----------
-for (const id of ['lang', 'model', 'maxc', 'hold', 'gloss']) {
+let mode = ls.get('spl-mode') || 'long', currentFile = null, focusIdx = -1;
+function setMode(m) {
+  mode = m; ls.set('spl-mode', m); document.body.classList.toggle('short', m === 'short');
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  if ($('#ed').style.display === 'block') { view('start'); }
+}
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+setMode(mode);
+// caption style
+const style = Object.assign({}, V.DEFAULT_STYLE, JSON.parse(ls.get('spl-style') || '{}'));
+const segMap = { capLang: 'lang', capFont: 'font', capLook: 'look', capColor: 'color' };
+for (const [id, k] of Object.entries(segMap)) {
+  const box = $('#' + id);
+  box.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === style[k]); b.onclick = () => { style[k] = b.dataset.v; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); saveStyle(); }; });
+}
+for (const [id, k] of [['capSize', 'size'], ['capPos', 'pos']]) { $('#' + id).value = style[k]; $('#' + id).oninput = e => { style[k] = +e.target.value; saveStyle(); }; }
+function saveStyle() { ls.set('spl-style', JSON.stringify(style)); drawPreview(); }
+V.loadFonts().then(() => drawPreview()).catch(() => {});
+for (const id of ['lang', 'model', 'maxc', 'maxs', 'hold', 'gloss']) {
   const el = $('#' + id), v = ls.get('spl-' + id); if (v != null) el.value = v;
   el.addEventListener('change', () => ls.set('spl-' + id, el.value));
 }
-const opt = () => ({ maxChars: +$('#maxc').value || 42, hold: +$('#hold').value, glossary: $('#gloss').value });
+const opt = () => ({ maxChars: mode === 'short' ? (+$('#maxs').value || 28) : (+$('#maxc').value || 42), hold: +$('#hold').value, glossary: $('#gloss').value });
 
 // ---------- GPU check ----------
 (async () => {
@@ -289,8 +360,8 @@ async function decode(file) {
 // ---------- main pipeline ----------
 async function run(file) {
   if (!gpuInfo.ok) { alert('WebGPU is not available in this browser. Use Chrome or Edge on a computer.'); return; }
-  cancelled = false;
-  state = { name: file.name.replace(/\.[^.]+$/, ''), cues: [], kind: file.type.startsWith('video') || /\.(mp4|mov|mkv|webm)$/i.test(file.name) ? 'video' : 'audio' };
+  cancelled = false; currentFile = file;
+  state = { mode, name: file.name.replace(/\.[^.]+$/, ''), cues: [], kind: file.type.startsWith('video') || /\.(mp4|mov|mkv|webm)$/i.test(file.name) ? 'video' : 'audio' };
   setMedia(file);
   view('prog'); $('#progTitle').textContent = state.name;
   document.querySelectorAll('.step').forEach(s => step(s.dataset.s, '', '')); bar(0); live('');
@@ -300,7 +371,7 @@ async function run(file) {
     step('decode', 'done', fmtT(audio.length / 16000));
     const words = await transcribe(audio);
     if (cancelled) return;
-    const cues = C.groupWords(C.cleanWords(words), { maxSrcChars: Math.round(opt().maxChars * 1.1) });
+    const cues = C.groupWords(C.cleanWords(words), mode === 'short' ? { maxSrcChars: Math.round(opt().maxChars * 1.1), maxDur: 3.2, pause: 0.45 } : { maxSrcChars: Math.round(opt().maxChars * 1.1) });
     if (!cues.length) throw new Error('No speech found in this file.');
     state.cues = cues; save();
     await translate(state.cues);
@@ -351,10 +422,11 @@ async function ask(eng, sys, user) {
   return r.choices[0].message.content || '';
 }
 
-async function translate(cues) {
-  const o = opt();
+async function translate(cues, only = null, note = '') {
+  const o = { ...opt(), note };
   const eng = await getEngine();
-  const U = C.units(cues);
+  let U = C.units(cues);
+  if (only) U = U.filter(u => u.cues.some(c => only.has(c.id)));
   step('mt', 'on', '0 / ' + cues.length); bar(0);
   const t0 = Date.now();
   const apply = (u, r) => {
@@ -367,8 +439,8 @@ async function translate(cues) {
     // batches of whole sentences, up to ~12 subtitle lines
     const batch = []; let lines = 0;
     while (i < U.length && (lines + U[i].n <= 12 || !batch.length)) { batch.push(U[i]); lines += U[i].n; i++; }
-    const ctx = U.slice(Math.max(0, batch[0].i - 3), batch[0].i);
-    const P = C.buildPrompt(batch, ctx, { ...o, next: U.slice(i, i + 2) });
+    const all = C.units(cues), ctx = all.slice(Math.max(0, batch[0].i - 3), batch[0].i);
+    const P = C.buildPrompt(batch, ctx, { ...o, next: all.slice(batch[batch.length - 1].i + 1, batch[batch.length - 1].i + 3) });
     const map = C.parseReply(await ask(eng, P.sys, P.user));
     for (const u of batch) {
       let r = map.get(u.i);
@@ -388,8 +460,8 @@ async function translate(cues) {
       }
     }
     const done = batch[batch.length - 1].cues[batch[batch.length - 1].n - 1];
-    const k = cues.indexOf(done) + 1;
-    step('mt', 'on', k + ' / ' + cues.length + '  ' + eta(t0, k / cues.length)); bar(k / cues.length);
+    const k = only ? i : cues.indexOf(done) + 1, tot = only ? U.length : cues.length;
+    step('mt', 'on', k + ' / ' + tot + '  ' + eta(t0, k / tot)); bar(k / tot);
     live(batch.map(u => u.cues.map(c => c.ar).join(' ')).join('  ·  ').slice(0, 160));
     save();
   }
@@ -413,17 +485,32 @@ async function importSRT(file) {
 function setMedia(file) {
   if (mediaURL) URL.revokeObjectURL(mediaURL);
   mediaURL = file ? URL.createObjectURL(file) : null;
-  const st = $('#stage'); st.querySelectorAll('video,audio').forEach(e => e.remove());
+  const st = $('#stage'); st.querySelectorAll('video,audio,.vwrap').forEach(e => e.remove());
   if (!file) { mediaEl = null; st.classList.add('audio'); return; }
   const isV = state.kind === 'video';
   mediaEl = document.createElement(isV ? 'video' : 'audio');
-  mediaEl.src = mediaURL; mediaEl.controls = true; mediaEl.preload = 'metadata';
+  mediaEl.src = mediaURL; mediaEl.controls = true; mediaEl.preload = 'metadata'; mediaEl.playsInline = true;
   st.classList.toggle('audio', !isV);
-  if (isV) st.prepend(mediaEl); else { mediaEl.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;width:calc(100% - 24px)'; st.append(mediaEl); }
+  if (isV) {
+    const w = document.createElement('div'); w.className = 'vwrap';
+    const cv = document.createElement('canvas'); cv.id = 'prev';
+    w.append(mediaEl, cv); st.prepend(w);
+    mediaEl.addEventListener('loadedmetadata', () => { cv.width = mediaEl.videoWidth; cv.height = mediaEl.videoHeight; drawPreview(); });
+    const loop = () => { drawPreview(); mediaEl.requestVideoFrameCallback && mediaEl.requestVideoFrameCallback(loop); };
+    if (mediaEl.requestVideoFrameCallback) mediaEl.requestVideoFrameCallback(loop);
+    mediaEl.addEventListener('seeked', drawPreview);
+  } else { mediaEl.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;width:calc(100% - 24px)'; st.append(mediaEl); }
   mediaEl.addEventListener('timeupdate', tick);
 }
+function drawPreview() {
+  const cv = $('#prev'); if (!cv || !mediaEl || !cv.width) return;
+  const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, cv.width, cv.height);
+  if (mode !== 'short') return;
+  const c = V.cueAt(timed, mediaEl.currentTime);
+  if (c) V.drawCaption(ctx, cv.width, cv.height, c[style.lang], style);
+}
 let timed = [];
-function retimed() { timed = C.retime(state.cues, { hold: opt().hold }); return timed; }
+function retimed() { timed = C.retime(state.cues, { hold: opt().hold }); drawPreview(); return timed; }
 function tick() {
   if (!mediaEl) return;
   const t = mediaEl.currentTime, mode = $('#show .on').dataset.v;
@@ -431,13 +518,15 @@ function tick() {
   $('#capAr').textContent = c && mode !== 'en' ? c.ar : '';
   $('#capEn').textContent = c && mode !== 'ar' ? c.en : '';
   document.querySelectorAll('.cue.cur').forEach(e => e.classList.remove('cur'));
-  if (c) { const row = document.querySelector(`.cue[data-id="${c.id}"]`); if (row) { row.classList.add('cur'); if (!mediaEl.paused) row.scrollIntoView({ block: 'nearest' }); } }
+  drawPreview();
+  if (c) { focusIdx = state.cues.findIndex(x => x.id === c.id); const row = document.querySelector(`.cue[data-id="${c.id}"]`); if (row) { row.classList.add('cur'); if (!mediaEl.paused) row.scrollIntoView({ block: 'nearest' }); } }
 }
 document.querySelectorAll('#show button').forEach(b => b.onclick = () => { document.querySelectorAll('#show button').forEach(x => x.classList.remove('on')); b.classList.add('on'); tick(); });
 
 function openEditor() {
+  if (state.mode && state.mode !== mode) { mode = state.mode; ls.set('spl-mode', mode); document.body.classList.toggle('short', mode === 'short'); document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); }
   view('ed'); $('#edTitle').textContent = state.name || 'Captions';
-  if (!mediaEl) { $('#stage').classList.add('audio'); $('#capEn').textContent = 'Drop the audio or video here to preview the captions'; }
+  if (!mediaEl) { $('#stage').classList.add('audio'); $('#capEn').textContent = mode === 'short' ? 'Drop the video here again to preview and export' : 'Drop the audio or video here to preview the captions'; }
   render();
 }
 function render() {
@@ -459,6 +548,7 @@ function render() {
     </div>`;
   }).join('');
 }
+$('#list').addEventListener('focusin', e => { const r = e.target.closest('.cue'); if (r) focusIdx = state.cues.findIndex(x => x.id == r.dataset.id); });
 $('#list').addEventListener('input', e => {
   const inp = e.target.closest('input'); if (!inp) return;
   const c = state.cues.find(x => x.id == inp.closest('.cue').dataset.id);
@@ -473,9 +563,9 @@ $('#list').addEventListener('click', e => {
 });
 // dropping media on the editor attaches it for preview
 $('#stage').addEventListener('dragover', e => e.preventDefault());
-$('#stage').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return; state.kind = f.type.startsWith('video') ? 'video' : 'audio'; setMedia(f); $('#capEn').textContent = ''; });
+$('#stage').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return; state.kind = f.type.startsWith('video') || /\.(mp4|mov|webm|mkv)$/i.test(f.name) ? 'video' : 'audio'; currentFile = f; setMedia(f); $('#capEn').textContent = ''; });
 
-function save() { try { ls.set('spl-project', JSON.stringify({ name: state.name, cues: state.cues, kind: state.kind })); } catch (e) {} }
+function save() { try { ls.set('spl-project', JSON.stringify({ mode: state.mode || mode, name: state.name, cues: state.cues, kind: state.kind })); } catch (e) {} }
 function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 const base = () => (state.name || 'captions').replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'captions';
 $('#dlAr').onclick = () => download(base() + '_AR.srt', C.toSRT(retimed(), 'ar'));
@@ -490,6 +580,63 @@ $('#retr').onclick = async () => {
   cancelled = false; view('prog'); document.querySelectorAll('.step').forEach(s => step(s.dataset.s, '', ''));
   ['decode', 'asrload', 'asr'].forEach(s => step(s, 'done', 'kept'));
   try { await translate(state.cues); save(); openEditor(); } catch (e) { step('mt', 'err', 'failed'); live('Error: ' + (e.message || e)); }
+};
+
+// ---------- burn captions into the video ----------
+async function exportVid(lang) {
+  if (!currentFile || state.kind !== 'video') { alert('Drop the original video on the preview first.'); return; }
+  const btns = [$('#vidAr'), $('#vidEn')]; btns.forEach(b => b.disabled = true);
+  const b = lang === 'ar' ? $('#vidAr') : $('#vidEn'), label = b.textContent;
+  try {
+    const blob = await V.exportVideo(currentFile, retimed(), { ...style, lang }, p => { b.textContent = 'Rendering ' + Math.round(p * 100) + '%'; });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = base() + '_' + lang.toUpperCase() + '_captions.mp4'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { console.error(e); alert('Export failed: ' + (e.message || e)); }
+  finally { b.textContent = label; btns.forEach(x => x.disabled = false); }
+}
+$('#vidAr').onclick = () => exportVid('ar');
+$('#vidEn').onclick = () => exportVid('en');
+
+// ---------- chat corrections ----------
+let undoStack = [];
+function say(text, who = 'bot', undo = false) {
+  const d = document.createElement('div'); d.className = 'msg ' + who; d.textContent = text;
+  if (undo) { const u = document.createElement('button'); u.className = 'btn sm'; u.textContent = 'Undo'; u.onclick = () => { const prev = undoStack.pop(); if (prev) { state.cues = prev; save(); render(); say('Undone. تم التراجع.'); } u.remove(); }; d.append(document.createElement('br'), u); }
+  $('#msgs').append(d); $('#msgs').scrollTop = 1e9; return d;
+}
+$('#chatForm').onsubmit = async e => {
+  e.preventDefault();
+  const msg = $('#chatIn').value.trim(); if (!msg) return;
+  $('#chatIn').value = ''; say(msg, 'me');
+  if (!state.cues.length) { say('Open a file first.'); return; }
+  undoStack.push(JSON.parse(JSON.stringify(state.cues)));
+  const thinking = say('…');
+  try {
+    let plan = C.quickOps(msg), reply = '';
+    if (!plan) {
+      if (!gpuInfo.ok) { thinking.textContent = 'This browser can\'t run the AI. Use the "A = B" form, e.g. دميرال = ديميرال'; undoStack.pop(); return; }
+      if (!engine) thinking.textContent = 'Loading the translator (takes a moment the first time)…';
+      const eng = await getEngine();
+      const idx = C.relevantLines(state.cues, msg, focusIdx);
+      const P = C.buildEditPrompt(state.cues, msg, idx);
+      const r = C.parseOps(await ask(eng, P.sys, P.user));
+      plan = r; reply = r.reply;
+    }
+    const res = C.applyOps(state.cues, plan.ops);
+    for (const r of res.retranslate) {
+      thinking.textContent = 'Re-translating ' + r.lines.length + ' line(s)…';
+      await translate(state.cues, new Set(r.lines.map(i => state.cues[i].id)), r.note || msg);
+      res.changed += r.lines.length;
+    }
+    // remember name fixes in the glossary
+    for (const op of plan.ops || []) if (op.type === 'replace' && /[A-Za-z]/.test(op.find || '') && /[\u0600-\u06FF]/.test(op.replace || '') && !$('#gloss').value.includes(op.replace)) {
+      $('#gloss').value = $('#gloss').value.trim() + '\n' + op.find + ' = ' + op.replace; ls.set('spl-gloss', $('#gloss').value);
+    }
+    save(); render(); view('ed');
+    thinking.remove();
+    if (!res.changed) { undoStack.pop(); say(reply || 'I couldn\'t find anything to change. Try naming the line number, e.g. "line 12: …"'); }
+    else say((reply ? reply + '\n' : '') + `✓ ${res.changed} change${res.changed > 1 ? 's' : ''}`, 'bot', true);
+  } catch (err) { console.error(err); thinking.textContent = 'Something went wrong: ' + (err.message || err); undoStack.pop(); }
 };
 </script>
 </body>

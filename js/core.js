@@ -186,8 +186,9 @@ export function buildPrompt(batch, ctx, opt) {
     `Reply with JSON only, one entry per input item, same i values, arrays of exactly n lines.`
   ].filter(Boolean).join('\n');
   const prev = ctx.length ? 'Earlier in the conversation (already translated, for context only):\n' + ctx.map(u => `- ${u.s} => ${u.cues.map(c => c.ar).join(' ')}`).join('\n') + '\n\n' : '';
+  const note = opt.note ? '\nEditor\'s correction to follow for these lines: ' + opt.note + '\n' : '';
   const next = opt.next && opt.next.length ? '\nWhat is said next (context only, do not translate): ' + opt.next.map(u => u.s).join(' ') + '\n' : '';
-  const user = prev + 'Translate:\n' + JSON.stringify(batch.map(u => ({ i: u.i, n: u.n, s: u.s }))) + next;
+  const user = prev + 'Translate:\n' + JSON.stringify(batch.map(u => ({ i: u.i, n: u.n, s: u.s }))) + next + note;
   return { sys, user };
 }
 // Fit a translation into exactly n lines: use the model's lines when the count matches, else re-split by words.
@@ -220,4 +221,74 @@ export function parseReply(txt) {
     }
   }
   return map;
+}
+
+// ---------- chat corrections ----------
+// Simple patterns handled without the AI: "A = B", "A -> B", "بدل A ب B", "replace A with B".
+export function quickOps(msg) {
+  const m = String(msg).trim();
+  let r = m.match(/^(?:replace|change)\s+["“]?(.+?)["”]?\s+(?:with|to)\s+["“]?(.+?)["”]?$/i)
+    || m.match(/^(?:بدل|غير|استبدل)\s+["“]?(.+?)["”]?\s+(?:ب|بـ|إلى|الى|لـ)\s*["“]?(.+?)["”]?$/)
+    || m.match(/^["“]?([^=→>]+?)["”]?\s*(?:=|→|->|=>)\s*["“]?(.+?)["”]?$/);
+  if (!r) return null;
+  return { ops: [{ type: 'replace', find: r[1].trim(), replace: r[2].trim(), lang: 'both' }] };
+}
+// Lines the message is probably about: mentioned line numbers, lines containing its words, and the focused line.
+export function relevantLines(cues, msg, focus = -1) {
+  const pick = new Set();
+  for (const m of String(msg).matchAll(/(?:line|سطر|السطر|رقم|#)\s*(\d+)/gi)) pick.add(+m[1] - 1);
+  const toks = String(msg).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t => t.length > 2);
+  cues.forEach((c, i) => {
+    const hay = (c.src + ' ' + c.en + ' ' + c.ar).toLowerCase();
+    if (toks.some(t => hay.includes(t))) pick.add(i);
+  });
+  if (focus >= 0) for (let k = focus - 1; k <= focus + 1; k++) pick.add(k);
+  return [...pick].filter(i => i >= 0 && i < cues.length).sort((a, b) => a - b).slice(0, 14);
+}
+export function buildEditPrompt(cues, msg, idx) {
+  const sys = [
+    `You turn a video editor's correction request about subtitles into JSON edit operations. The request may be in Arabic or English.`,
+    `Operations:`,
+    `- {"type":"replace","find":"...","replace":"...","lang":"ar"|"en"|"both"}: change a word or name everywhere (use for name spellings).`,
+    `- {"type":"set","line":N,"ar":"...","en":"..."}: rewrite line N (1-based, as shown). Include only the fields to change.`,
+    `- {"type":"retranslate","lines":[N,...],"note":"..."}: translate these lines again, following the note.`,
+    `- {"type":"shift","seconds":0.3}: move all captions later (positive) or earlier (negative).`,
+    `- {"type":"delete","lines":[N,...]}: remove lines.`,
+    `Prefer "replace" for names and recurring words. Keep Arabic as Modern Standard Arabic.`,
+    `Reply JSON only: {"ops":[...],"reply":"one short sentence confirming what you changed, in the user's language"}`
+  ].join('\n');
+  const lines = idx.map(i => `${i + 1}. [${cues[i].src}] EN: ${cues[i].en} | AR: ${cues[i].ar}`).join('\n');
+  return { sys, user: `Relevant subtitle lines:\n${lines || '(none matched)'}\n\nRequest: ${msg}` };
+}
+export function parseOps(txt) {
+  let s = String(txt).replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim();
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a >= 0 && b > a) s = s.slice(a, b + 1);
+  try { const j = JSON.parse(s); return { ops: Array.isArray(j.ops) ? j.ops : [], reply: j.reply || '' }; } catch (e) { return { ops: [], reply: '' }; }
+}
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Applies ops in place. Returns {changed, retranslate:[{lines, note}]} - retranslation is done by the caller.
+export function applyOps(cues, ops) {
+  let changed = 0; const retr = [];
+  for (const op of ops || []) {
+    if (op.type === 'replace' && op.find) {
+      const re = new RegExp(escRe(String(op.find)), /[a-z]/i.test(op.find) ? 'gi' : 'g');
+      for (const c of cues) for (const k of (op.lang === 'ar' ? ['ar'] : op.lang === 'en' ? ['en'] : ['ar', 'en'])) {
+        const v = c[k].replace(re, op.replace ?? ''); if (v !== c[k]) { c[k] = v; changed++; }
+      }
+    } else if (op.type === 'set' && cues[op.line - 1]) {
+      const c = cues[op.line - 1];
+      if (typeof op.ar === 'string' && op.ar !== c.ar) { c.ar = oneLine(op.ar); changed++; }
+      if (typeof op.en === 'string' && op.en !== c.en) { c.en = oneLine(op.en); changed++; }
+    } else if (op.type === 'shift' && isFinite(op.seconds)) {
+      for (const c of cues) { c.start = Math.max(0, c.start + +op.seconds); c.end = Math.max(c.start + 0.2, c.end + +op.seconds); }
+      changed += cues.length;
+    } else if (op.type === 'delete' && Array.isArray(op.lines)) {
+      const del = new Set(op.lines.map(n => n - 1));
+      for (let i = cues.length - 1; i >= 0; i--) if (del.has(i)) { cues.splice(i, 1); changed++; }
+    } else if (op.type === 'retranslate' && Array.isArray(op.lines)) {
+      retr.push({ lines: op.lines.map(n => n - 1).filter(i => cues[i]), note: op.note || '' });
+    }
+  }
+  return { changed, retranslate: retr };
 }
