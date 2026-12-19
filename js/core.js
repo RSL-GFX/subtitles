@@ -176,6 +176,8 @@ export function buildPrompt(batch, ctx, opt) {
     `Quality rules:`,
     `- Translate the meaning like a professional, never word-for-word. Use the surrounding sentences to understand context and to fix speech-recognition mistakes (e.g. "Ahlifans" = Al-Ahli fans).`,
     `- Speech recognition often mishears Saudi names. Fix them from context: "Cedda", "Jedda", "Jeda" = Jeddah (جدة); "Ali Kihal", "Alithihad", "Itti had", "Al-Ittihad Ishi" = Al-Ittihad (الاتحاد); "Alley", "Ahly", "Ali fans" = Al-Ahli (الأهلي); "Hilary", "Hilal" = Al-Hilal (الهلال); "Naser", "Nasr" = Al-Nassr (النصر). Also correct the English line.`,
+    `- Many players speak broken English. Translate what they MEAN into correct, natural Arabic, never word-for-word: "I know him everything" = أعرف عنه كل شيء; "what he want to do, what he do" = ما يريد فعله وما يفعله; "until we can" = قدر ما نستطيع.`,
+    `- Fan chants and songs contain player names: write the names properly, e.g. "Ibanezo de Miral" / "Ibañez e Demiral" = «إيبانيز وديميرال».`,
     `- Drop spoken fillers: "you know", "like", "I mean", "uh", "so" at the start. Never translate "you know" as تعرف.`,
     `- Football Arabic: retire = يعتزل/الاعتزال, loan = إعارة, fans = الجماهير, derby = الديربي, coach = المدرب, teammates = زملائي, shirt = قميص, signing = صفقة/التعاقد, pitch = أرضية الملعب, league = الدوري.`,
     `- Clubs and places: Al-Ahli=الأهلي, Ahlawi=أهلاوي, Al-Ittihad=الاتحاد, Al-Hilal=الهلال, Hilali=هلالي, Al-Nassr=النصر, Jeddah=جدة, Riyadh=الرياض, Dammam=الدمام.`,
@@ -322,7 +324,7 @@ export function snapToSpeech(cues, segs) {
     const onsets = segs.filter(g => g.s >= lo && g.s <= hi);
     if (continues) c.start = Math.max(c.start, prevEnd);
     else if (onsets.length) c.start = onsets.reduce((a, g) => Math.abs(g.s - c.start) < Math.abs(a.s - c.start) ? g : a).s;
-    else { const g = segs.find(g => g.s <= c.start && g.e >= c.start); if (!g) { const n = segs.find(g => g.s > c.start && g.s - c.start < 1.0); if (n) c.start = n.s; } }
+    else { const g = segs.find(g => g.s <= c.start && g.e >= c.start); if (!g) { const n = segs.find(g => g.s > c.start && g.s - c.start < 0.3); if (n) c.start = n.s; } }
     // end: a speech offset near the guessed end, before the next line's (guessed) start
     const lim = next ? next.start + 0.25 : Infinity;
     const offs = segs.filter(g => g.e >= Math.max(c.start + 0.3, c.end - 1.0) && g.e <= Math.min(lim, c.end + 1.0));
