@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797687609">
+<meta name="spl-build" content="1797688876">
 <link rel="icon" href="assets/rsl_logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -254,8 +254,8 @@ Benzema = بنزيمة</textarea>
 </main>
 
 <script type="module">
-import * as C from './js/core.js?v=1797687609';
-import * as V from './js/captions.js?v=1797687609';
+import * as C from './js/core.js?v=1797688876';
+import * as V from './js/captions.js?v=1797688876';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -315,6 +315,13 @@ const opt = () => ({ maxChars: mode === 'short' ? (+$('#maxs').value || 28) : (+
     const a = navigator.gpu && await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!a) throw 0;
     gpuInfo = { ok: true, f16: a.features.has('shader-f16') };
+    const ua = navigator.userAgent, safari = /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR/.test(ua);
+    if (safari) {
+      $('#model').value = 'Qwen3.5-4B-q4f16_1-MLC';
+      $('#warn').innerHTML = `<div class="note err"><b>Use Google Chrome for this site.</b> Safari limits how much memory a page can use and reloads it in the middle of the job ("This webpage was reloaded…"). Open <b>${location.href.split('?')[0]}</b> in Chrome. استخدم متصفح كروم، سفاري يعيد تحميل الصفحة.</div>`;
+    } else if (navigator.deviceMemory && navigator.deviceMemory <= 8 && !ls.get('spl-model')) {
+      $('#model').value = 'Qwen3.5-4B-q4f16_1-MLC';
+    }
     el.className = 'gpu ok'; el.querySelector('span').textContent = 'GPU ready';
   } catch (e) {
     el.className = 'gpu err'; el.querySelector('span').textContent = 'No WebGPU';
@@ -393,7 +400,7 @@ function transcribe(audio) {
   return new Promise((resolve, reject) => {
     step('asrload', 'on');
     const t0 = Date.now(); let tAsr = 0;
-    asrWorker = new Worker('./js/asr-worker.js?v=1797687609', { type: 'module' });
+    asrWorker = new Worker('./js/asr-worker.js?v=1797688876', { type: 'module' });
     asrWorker.onmessage = ({ data: d }) => {
       if (d.type === 'load') { step('asrload', 'on', mb(d.loaded) + ' / ' + mb(d.total)); bar(d.loaded / d.total); }
       else if (d.type === 'ready') { step('asrload', 'done'); step('asr', 'on', '0%'); tAsr = Date.now(); bar(0); }
@@ -527,11 +534,23 @@ function tick() {
 }
 document.querySelectorAll('#show button').forEach(b => b.onclick = () => { document.querySelectorAll('#show button').forEach(x => x.classList.remove('on')); b.classList.add('on'); tick(); });
 
+function missingLines() { return state.cues.filter(c => !String(c.ar || '').trim() && !String(c.en || '').trim()); }
 function openEditor() {
   if (state.mode && state.mode !== mode) { mode = state.mode; ls.set('spl-mode', mode); document.body.classList.toggle('short', mode === 'short'); document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); }
   view('ed'); $('#edTitle').textContent = state.name || 'Captions';
   if (!mediaEl) { $('#stage').classList.add('audio'); $('#capEn').textContent = mode === 'short' ? 'Drop the video here again to preview and export' : 'Drop the audio or video here to preview the captions'; }
   render();
+  const miss = missingLines();
+  const old = document.querySelector('#missNote'); if (old) old.remove();
+  if (miss.length && gpuInfo.ok) {
+    const n = document.createElement('div'); n.id = 'missNote'; n.className = 'note';
+    n.innerHTML = `${miss.length} line(s) aren't translated yet (the page may have been interrupted). <button class="btn sm" style="margin-left:8px">Translate them now</button>`;
+    n.querySelector('button').onclick = async () => {
+      view('prog'); document.querySelectorAll('.step').forEach(s => step(s.dataset.s, '', '')); ['decode', 'asrload', 'asr'].forEach(s => step(s, 'done', 'kept'));
+      try { await translate(state.cues, new Set(missingLines().map(c => c.id))); save(); openEditor(); } catch (e) { step('mt', 'err', 'failed'); live('Error: ' + (e.message || e)); }
+    };
+    $('#list').before(n);
+  }
 }
 function render() {
   retimed();
@@ -592,6 +611,8 @@ async function exportVid(lang) {
   const btns = [$('#vidAr'), $('#vidEn')]; btns.forEach(b => b.disabled = true);
   const b = lang === 'ar' ? $('#vidAr') : $('#vidEn'), label = b.textContent;
   try {
+    // free the translator's memory first; it reloads from cache if the chat needs it again
+    if (engine) { b.textContent = 'Preparing…'; try { await engine.unload(); } catch (e) {} engine = null; engineId = null; }
     const blob = await V.exportVideo(currentFile, retimed(), { ...style, lang }, p => { b.textContent = 'Rendering ' + Math.round(p * 100) + '%'; });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = base() + '_' + lang.toUpperCase() + '_captions.mp4'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
