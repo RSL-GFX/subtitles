@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797690948">
+<meta name="spl-build" content="1797691495">
 <link rel="icon" href="assets/rsl_logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -169,7 +169,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       </select>
       <div class="row2">
         <div class="long-only"><label class="f">Max chars / line</label><input id="maxc" type="number" min="24" max="60" value="42"></div>
-        <div class="short-only"><label class="f">Max chars / line</label><input id="maxs" type="number" min="16" max="40" value="28"></div>
+        <div class="short-only"><label class="f">Max chars / line</label><input id="maxs" type="number" min="16" max="44" value="34"></div>
         <div><label class="f">Hold after speech</label><input id="hold" type="number" min="0" max="1.5" step="0.1" value="0.5"></div>
       </div>
       <textarea id="gloss" spellcheck="false" hidden>Demiral = ديميرال
@@ -243,8 +243,11 @@ Benzema = بنزيمة</textarea>
         <button class="btn sm" id="retr">Re-translate</button>
         <button class="btn sm pri" id="newBtn">New file</button>
       </div>
-      <div id="list"></div>
-      <p class="hint">Click a time to play that line. Edit any line directly; orange = longer than the line limit. Everything is saved in this browser automatically.</p>
+      <button class="btn sm" id="editToggle" type="button">✎ Edit lines manually</button>
+      <div id="editBox" hidden>
+        <div id="list"></div>
+        <p class="hint">Click a time to play that line. Orange = longer than the line limit. Saved automatically.</p>
+      </div>
     </div>
       <div class="panel" id="chat"><h3>Fix it in chat</h3>
         <div id="msgs"><div class="msg bot">Tell me what to fix, like you'd tell an editor.
@@ -255,8 +258,8 @@ Benzema = بنزيمة</textarea>
 </main>
 
 <script type="module">
-import * as C from './js/core.js?v=1797690948';
-import * as V from './js/captions.js?v=1797690948';
+import * as C from './js/core.js?v=1797691495';
+import * as V from './js/captions.js?v=1797691495';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -388,11 +391,18 @@ async function run(file) {
     step('decode', 'on');
     const audio = await decode(file);
     step('decode', 'done', fmtT(audio.length / 16000));
+    const vadP = detectSpeech(audio.slice()); // runs on the CPU while the speech model uses the GPU
     const words = await transcribe(audio);
     try { localStorage.setItem('spl-debug-words', JSON.stringify(words)); } catch (e) {}
     if (cancelled) return;
-    const cues = C.groupWords(C.cleanWords(words), mode === 'short' ? { maxSrcChars: Math.round(opt().maxChars * 1.1), maxDur: 3.2, pause: 0.45 } : { maxSrcChars: Math.round(opt().maxChars * 1.1) });
+    let cues = C.groupWords(C.cleanWords(words), mode === 'short' ? { maxSrcChars: 40, maxDur: 4, pause: 0.45 } : { maxSrcChars: Math.round(opt().maxChars * 1.1) });
     if (!cues.length) throw new Error('No speech found in this file.');
+    const segs = await vadP;
+    if (segs) cues = C.snapToSpeech(cues, segs);
+    // Arabic speech -> English captions; anything else -> Arabic captions
+    const arChars = cues.map(c => c.src).join(' ').replace(/[^\u0600-\u06FF]/g, '').length, allChars = cues.map(c => c.src).join('').replace(/\s/g, '').length || 1;
+    state.arabicSpeech = arChars / allChars > 0.5;
+    setCapLang(state.arabicSpeech ? 'en' : 'ar');
     state.cues = cues; save();
     await translate(state.cues);
     if (cancelled) return;
@@ -405,11 +415,28 @@ async function run(file) {
   }
 }
 
+function detectSpeech(audio) {
+  return new Promise(resolve => {
+    try {
+      const w = new Worker('./js/vad-worker.js?v=' + document.querySelector('meta[name="spl-build"]').content, { type: 'module' });
+      w.onmessage = ({ data: d }) => {
+        if (d.type === 'done') { w.terminate(); resolve(C.speechSegments(Array.from(d.probs))); }
+        else if (d.type === 'error') { console.warn('VAD failed', d.message); w.terminate(); resolve(null); }
+      };
+      w.onerror = e => { console.warn('VAD failed', e.message); resolve(null); };
+      w.postMessage({ audio }, [audio.buffer]);
+    } catch (e) { console.warn(e); resolve(null); }
+  });
+}
+function setCapLang(l) {
+  style.lang = l; saveStyle();
+  $('#capLang').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === l));
+}
 function transcribe(audio) {
   return new Promise((resolve, reject) => {
     step('asrload', 'on');
     const t0 = Date.now(); let tAsr = 0;
-    asrWorker = new Worker('./js/asr-worker.js?v=1797690948', { type: 'module' });
+    asrWorker = new Worker('./js/asr-worker.js?v=1797691495', { type: 'module' });
     asrWorker.onmessage = ({ data: d }) => {
       if (d.type === 'load') { step('asrload', 'on', mb(d.loaded) + ' / ' + mb(d.total)); bar(d.loaded / d.total); }
       else if (d.type === 'ready') { step('asrload', 'done'); step('asr', 'on', '0%'); tAsr = Date.now(); bar(0); }
@@ -456,9 +483,9 @@ async function ask(eng, sys, user) {
 }
 
 async function translate(cues, only = null, note = '') {
-  const o = { ...opt(), note };
+  const o = { ...opt(), note, arabicVideo: !!state.arabicSpeech };
   const eng = await getEngine();
-  let U = C.units(cues);
+  let U = C.units(cues, mode === 'short');
   if (only) U = U.filter(u => u.cues.some(c => only.has(c.id)));
   step('mt', 'on', '0 / ' + cues.length); bar(0);
   const t0 = Date.now();
@@ -472,7 +499,7 @@ async function translate(cues, only = null, note = '') {
     // batches of whole sentences, up to ~12 subtitle lines
     const batch = []; let lines = 0;
     while (i < U.length && (lines + U[i].n <= 12 || !batch.length)) { batch.push(U[i]); lines += U[i].n; i++; }
-    const all = C.units(cues), ctx = all.slice(Math.max(0, batch[0].i - 3), batch[0].i);
+    const all = C.units(cues, mode === 'short'), ctx = all.slice(Math.max(0, batch[0].i - 3), batch[0].i);
     const P = C.buildPrompt(batch, ctx, { ...o, next: all.slice(batch[batch.length - 1].i + 1, batch[batch.length - 1].i + 3) });
     const map = C.parseReply(await ask(eng, P.sys, P.user));
     for (const u of batch) {
@@ -593,6 +620,9 @@ function render() {
     </div>`;
   }).join('');
 }
+function setEditOpen(open) { $('#editBox').hidden = !open; $('#editToggle').textContent = open ? '✕ Hide manual editing' : '✎ Edit lines manually'; ls.set('spl-edit-open', open ? '1' : ''); }
+$('#editToggle').onclick = () => setEditOpen($('#editBox').hidden);
+setEditOpen(!!ls.get('spl-edit-open'));
 $('#list').addEventListener('focusin', e => { const r = e.target.closest('.cue'); if (r) focusIdx = state.cues.findIndex(x => x.id == r.dataset.id); });
 $('#list').addEventListener('input', e => {
   const inp = e.target.closest('input'); if (!inp) return;

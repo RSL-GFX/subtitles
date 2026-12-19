@@ -157,11 +157,11 @@ export function glossaryLines(g) {
   return String(g || '').split(/\n/).map(l => l.trim()).filter(l => /=|→|:/.test(l));
 }
 // Sentence units: consecutive cues with the same sid form one sentence, translated as a whole.
-export function units(cues) {
+export function units(cues, single = false) {
   const u = [];
   for (const c of cues) {
     const last = u[u.length - 1];
-    if (last && c.sid !== undefined && last.sid === c.sid && last.cues.length < 4) last.cues.push(c);
+    if (!single && last && c.sid !== undefined && last.sid === c.sid && last.cues.length < 4) last.cues.push(c);
     else u.push({ sid: c.sid, cues: [c] });
   }
   u.forEach((x, i) => { x.i = i; x.s = x.cues.map(c => c.src).join(' '); x.n = x.cues.length; });
@@ -172,7 +172,7 @@ export function buildPrompt(batch, ctx, opt) {
   const gloss = glossaryLines(opt.glossary);
   const sys = [
     `You are an expert subtitle translator for the Saudi Pro League's content team (football interviews, behind-the-scenes, press conferences). Speech may be in any language.`,
-    `Each input item is one spoken sentence "s" and a number of subtitle lines "n". Translate the WHOLE sentence into natural English ("en") and natural Modern Standard Arabic, الفصحى ("ar"), then split each translation into exactly n lines that read naturally in order. Each line must be at most ${max} characters.`,
+    `Each input item is one spoken sentence "s" and a number of subtitle lines "n". Each item is one on-screen caption; lines around it are given for context. Translate the WHOLE item into natural English ("en") and natural Modern Standard Arabic, الفصحى ("ar"), then split each translation into exactly n lines that read naturally in order. Each line must be at most ${max} characters.`,
     `Quality rules:`,
     `- Translate the meaning like a professional, never word-for-word. Use the surrounding sentences to understand context and to fix speech-recognition mistakes (e.g. "Ahlifans" = Al-Ahli fans).`,
     `- Speech recognition often mishears Saudi names. Fix them from context: "Cedda", "Jedda", "Jeda" = Jeddah (جدة); "Ali Kihal", "Alithihad", "Itti had", "Al-Ittihad Ishi" = Al-Ittihad (الاتحاد); "Alley", "Ahly", "Ali fans" = Al-Ahli (الأهلي); "Hilary", "Hilal" = Al-Hilal (الهلال); "Naser", "Nasr" = Al-Nassr (النصر). Also correct the English line.`,
@@ -180,6 +180,7 @@ export function buildPrompt(batch, ctx, opt) {
     `- Football Arabic: retire = يعتزل/الاعتزال, loan = إعارة, fans = الجماهير, derby = الديربي, coach = المدرب, teammates = زملائي, shirt = قميص, signing = صفقة/التعاقد, pitch = أرضية الملعب, league = الدوري.`,
     `- Clubs and places: Al-Ahli=الأهلي, Ahlawi=أهلاوي, Al-Ittihad=الاتحاد, Al-Hilal=الهلال, Hilali=هلالي, Al-Nassr=النصر, Jeddah=جدة, Riyadh=الرياض, Dammam=الدمام.`,
     gloss.length ? `- Always spell these names exactly: ${gloss.join('; ')}.` : '',
+    opt.arabicVideo ? `- This video is in Arabic (Saudi dialect possible). "ar" is the original Arabic cleaned up (fix recognition errors), WITHOUT parentheses; "en" is a natural English translation of the meaning.` : '',
     `- If the sentence was spoken in Arabic, "ar" is exactly what was said, inside parentheses, e.g. ["(والله برد)"], and "en" is its translation.`,
     `- Singing: en ["♪ (singing) ♪"], ar ["♪ (يغني) ♪"]. Only filler sounds or unintelligible: empty strings.`,
     `Example input: [{"i":7,"n":2,"s":"Well, you said similar Ahlifans and Turkish fans, very similar."},{"i":8,"n":1,"s":"You want to retire early?"},{"i":9,"n":2,"s":"Because I really feel this, you know, if I wish, I can, I will be happy, you know."}]`,
@@ -292,4 +293,41 @@ export function applyOps(cues, ops) {
     }
   }
   return { changed, retranslate: retr };
+}
+
+// ---------- exact timing from a voice detector ----------
+// probs: speech probability per frame (Silero VAD, 512 samples @16 kHz = 32 ms).
+export function speechSegments(probs, frame = 0.032, o = {}) {
+  const on = o.on ?? 0.5, off = o.off ?? 0.35, minSil = o.minSil ?? 0.25, minSp = o.minSp ?? 0.12;
+  const segs = []; let cur = null, sil = 0;
+  probs.forEach((p, k) => {
+    const t = k * frame;
+    if (!cur) { if (p >= on) { cur = [t, t + frame]; sil = 0; } }
+    else if (p >= off) { cur[1] = t + frame; sil = 0; }
+    else { sil += frame; if (sil >= minSil) { if (cur[1] - cur[0] >= minSp) segs.push(cur); cur = null; } }
+  });
+  if (cur) segs.push(cur);
+  return segs.map(([s, e]) => ({ s: +s.toFixed(3), e: +e.toFixed(3) }));
+}
+// Move each line's start/end onto real speech boundaries. The speech model's word times can drift ~1 s;
+// the voice detector knows exactly when someone starts and stops talking.
+export function snapToSpeech(cues, segs) {
+  if (!segs || !segs.length) return cues;
+  const out = cues.map(c => ({ ...c }));
+  for (let i = 0; i < out.length; i++) {
+    const c = out[i], prevEnd = i ? out[i - 1].end : 0, next = out[i + 1];
+    const continues = i && cues[i].start - cues[i - 1].end < 0.15; // same breath as the previous line
+    // start: a speech onset shortly before/after the guessed start, not before the previous line ended
+    const lo = Math.max(prevEnd - 0.05, c.start - 1.3), hi = c.start + 0.45;
+    const onsets = segs.filter(g => g.s >= lo && g.s <= hi);
+    if (continues) c.start = Math.max(c.start, prevEnd);
+    else if (onsets.length) c.start = onsets.reduce((a, g) => Math.abs(g.s - c.start) < Math.abs(a.s - c.start) ? g : a).s;
+    else { const g = segs.find(g => g.s <= c.start && g.e >= c.start); if (!g) { const n = segs.find(g => g.s > c.start && g.s - c.start < 1.0); if (n) c.start = n.s; } }
+    // end: a speech offset near the guessed end, before the next line's (guessed) start
+    const lim = next ? next.start + 0.25 : Infinity;
+    const offs = segs.filter(g => g.e >= Math.max(c.start + 0.3, c.end - 1.0) && g.e <= Math.min(lim, c.end + 1.0));
+    if (offs.length) c.end = offs.reduce((a, g) => Math.abs(g.e - c.end) < Math.abs(a.e - c.end) ? g : a).e;
+    if (c.end < c.start + 0.3) c.end = c.start + 0.3;
+  }
+  return out;
 }
