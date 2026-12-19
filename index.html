@@ -208,7 +208,7 @@ Benzema = بنزيمة</textarea>
 </main>
 
 <script type="module">
-import * as C from './js/core.js?v=2';
+import * as C from './js/core.js?v=3';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -345,7 +345,7 @@ async function getEngine() {
 async function ask(eng, sys, user) {
   const r = await eng.chat.completions.create({
     messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
-    temperature: 0.2, max_tokens: 1400, extra_body: { enable_thinking: false }
+    temperature: 0.2, max_tokens: 1800, extra_body: { enable_thinking: false }
   });
   return r.choices[0].message.content || '';
 }
@@ -353,29 +353,43 @@ async function ask(eng, sys, user) {
 async function translate(cues) {
   const o = opt();
   const eng = await getEngine();
+  const U = C.units(cues);
   step('mt', 'on', '0 / ' + cues.length); bar(0);
-  const B = 12, t0 = Date.now();
-  for (let i = 0; i < cues.length; i += B) {
+  const t0 = Date.now();
+  const apply = (u, r) => {
+    const en = C.fitLines(r.en, u.n), ar = C.fitLines(r.ar, u.n);
+    u.cues.forEach((c, j) => { c.en = en[j] || ''; c.ar = ar[j] || ''; });
+  };
+  let i = 0;
+  while (i < U.length) {
     if (cancelled) return;
-    const batch = cues.slice(i, i + B);
-    const ctx = cues.slice(Math.max(0, i - 4), i).filter(c => c.ar || c.en);
-    let map = C.parseReply(await ask(eng, ...Object.values(C.buildPrompt(batch, ctx, o))));
-    // retry anything missing, one line at a time
-    for (const c of batch) {
-      let r = map.get(c.id);
-      if (!r) r = C.parseReply(await ask(eng, ...Object.values(C.buildPrompt([c], ctx, o)))).get(c.id);
-      if (r) { c.en = r.en; c.ar = r.ar; }
+    // batches of whole sentences, up to ~12 subtitle lines
+    const batch = []; let lines = 0;
+    while (i < U.length && (lines + U[i].n <= 12 || !batch.length)) { batch.push(U[i]); lines += U[i].n; i++; }
+    const ctx = U.slice(Math.max(0, batch[0].i - 3), batch[0].i);
+    const P = C.buildPrompt(batch, ctx, { ...o, next: U.slice(i, i + 2) });
+    const map = C.parseReply(await ask(eng, P.sys, P.user));
+    for (const u of batch) {
+      let r = map.get(u.i);
+      if (!r) { const Q = C.buildPrompt([u], ctx, o); r = C.parseReply(await ask(eng, Q.sys, Q.user)).get(u.i); }
+      if (r) apply(u, r);
     }
-    // shorten lines over the limit
-    const long = batch.filter(c => c.ar.length > o.maxChars || c.en.length > o.maxChars);
+    // shorten any line over the limit (whole sentence re-done so it still reads naturally)
+    const long = batch.filter(u => u.cues.some(c => c.ar.length > o.maxChars || c.en.length > o.maxChars));
     if (long.length) {
-      const P = C.buildPrompt(long, ctx, o);
-      const fix = C.parseReply(await ask(eng, P.sys, P.user + `\nThese translations are too long: ${JSON.stringify(long.map(c => ({ i: c.id, en: c.en, ar: c.ar })))}. Rewrite each to at most ${o.maxChars} characters per language, same meaning.`));
-      for (const c of long) { const r = fix.get(c.id); if (r && r.ar && r.ar.length <= c.ar.length) c.ar = r.ar; if (r && r.en && r.en.length <= c.en.length) c.en = r.en; }
+      const Q = C.buildPrompt(long, ctx, o);
+      const fix = C.parseReply(await ask(eng, Q.sys, Q.user + `\nYour previous lines were too long. Keep every line at most ${o.maxChars} characters: say it more briefly, same meaning.`));
+      for (const u of long) {
+        const r = fix.get(u.i); if (!r) continue;
+        const before = u.cues.map(c => ({ en: c.en, ar: c.ar }));
+        apply(u, r);
+        u.cues.forEach((c, j) => { if (c.ar.length > before[j].ar.length) c.ar = before[j].ar; if (c.en.length > before[j].en.length) c.en = before[j].en; });
+      }
     }
-    const done = Math.min(cues.length, i + B);
-    step('mt', 'on', done + ' / ' + cues.length + '  ' + eta(t0, done / cues.length)); bar(done / cues.length);
-    live(batch[batch.length - 1].ar);
+    const done = batch[batch.length - 1].cues[batch[batch.length - 1].n - 1];
+    const k = cues.indexOf(done) + 1;
+    step('mt', 'on', k + ' / ' + cues.length + '  ' + eta(t0, k / cues.length)); bar(k / cues.length);
+    live(batch.map(u => u.cues.map(c => c.ar).join(' ')).join('  ·  ').slice(0, 160));
     save();
   }
   step('mt', 'done');

@@ -57,10 +57,10 @@ export function groupWords(words, opt = {}) {
   }
   if (cur.length) phrases.push(cur);
   // 2. split long phrases
-  const out = [];
+  const out = []; let sid = 0;
   const split = ph => {
     const len = L(ph), dur = ph[ph.length - 1].end - ph[0].start;
-    if ((len <= maxChars && dur <= maxDur) || ph.length < 2) { out.push(ph); return; }
+    if ((len <= maxChars && dur <= maxDur) || ph.length < 2) { ph.sid = sid; out.push(ph); return; }
     let best = 1, bestS = -Infinity;
     for (let k = 1; k < ph.length; k++) {
       const left = L(ph.slice(0, k)), right = len - left - 1;
@@ -74,7 +74,11 @@ export function groupWords(words, opt = {}) {
     }
     split(ph.slice(0, best)); split(ph.slice(best));
   };
-  phrases.forEach(split);
+  phrases.forEach((ph, k) => {
+    split(ph);
+    const nx = phrases[k + 1];
+    if (/[.!?؟…]["')\]]*$/.test(ph[ph.length - 1].text) || !nx || nx[0].start - ph[ph.length - 1].end > 1.5) sid++;
+  });
   // 3. merge tiny fragments ("you know,", "Yeah") into a touching neighbour when it fits
   const merged = [];
   for (const c of out) {
@@ -82,13 +86,14 @@ export function groupWords(words, opt = {}) {
     if (last && (L(c) < 14 || L(last) < 14) && c[0].start - last[last.length - 1].end < 0.35 &&
         L(last) + 1 + L(c) <= maxChars * 1.15 && c[c.length - 1].end - last[0].start <= maxDur + 1 &&
         !/[.!?؟]["')\]]*$/.test(last[last.length - 1].text)) last.push(...c);
-    else merged.push([...c]);
+    else { const m = [...c]; m.sid = c.sid; merged.push(m); }
   }
   return merged.map((c, i) => ({
     id: i,
     start: c[0].start,
     end: c[c.length - 1].end,
     src: c.map(x => x.text).join(' ').replace(/\s+([,.!?؟،])/g, '$1').trim(),
+    sid: c.sid,
     en: '', ar: ''
   }));
 }
@@ -140,7 +145,9 @@ export function parseSRT(text) {
     const k = lines.findIndex(l => l.includes('-->'));
     if (k < 0) continue;
     const [a, z] = lines[k].split('-->');
-    out.push({ id: out.length, start: t(a), end: t(z), showEnd: t(z), src: lines.slice(k + 1).join(' '), en: '', ar: '' });
+    const src = lines.slice(k + 1).join(' ');
+    const sid = out.length ? out[out.length - 1].sid + (/[.!?؟…]["')\]]*$/.test(out[out.length - 1].src) ? 1 : 0) : 0;
+    out.push({ id: out.length, start: t(a), end: t(z), showEnd: t(z), src, sid, en: '', ar: '' });
   }
   return out;
 }
@@ -149,24 +156,53 @@ export function parseSRT(text) {
 export function glossaryLines(g) {
   return String(g || '').split(/\n/).map(l => l.trim()).filter(l => /=|→|:/.test(l));
 }
+// Sentence units: consecutive cues with the same sid form one sentence, translated as a whole.
+export function units(cues) {
+  const u = [];
+  for (const c of cues) {
+    const last = u[u.length - 1];
+    if (last && c.sid !== undefined && last.sid === c.sid && last.cues.length < 4) last.cues.push(c);
+    else u.push({ sid: c.sid, cues: [c] });
+  }
+  u.forEach((x, i) => { x.i = i; x.s = x.cues.map(c => c.src).join(' '); x.n = x.cues.length; });
+  return u;
+}
 export function buildPrompt(batch, ctx, opt) {
   const max = opt.maxChars ?? 42;
   const gloss = glossaryLines(opt.glossary);
   const sys = [
-    `You are a professional subtitle translator for the Saudi Pro League's content team. The speech can be in any language (English, Arabic, Turkish, Portuguese, Spanish, French, etc.).`,
-    `For each line give two subtitles: "en" (natural English) and "ar" (Modern Standard Arabic, الفصحى, fluent and natural, not word-for-word).`,
-    `Rules:`,
-    `- Each subtitle is ONE short line: at most ${max} characters in each language. Shorten wording if needed but keep the full meaning.`,
-    `- Lines are consecutive speech (often an interviewer and a player). Translate in context and fix obvious speech-recognition mistakes.`,
-    `- If the speech is already English, "en" is the cleaned-up original. If the speech is Arabic, "ar" is exactly what was said inside parentheses, e.g. (والله برد), and "en" is its translation.`,
-    `- Singing: en "♪ (singing) ♪", ar "♪ (يغني) ♪". Pure filler (uh, hmm, ahh) or unintelligible: both empty strings.`,
-    `- Club and place names in standard spelling: Al-Ahli=الأهلي, Al-Ittihad=الاتحاد, Al-Hilal=الهلال, Al-Nassr=النصر, Jeddah=جدة, Riyadh=الرياض.`,
-    gloss.length ? `- Always spell these names exactly as given: ${gloss.join('; ')}.` : '',
-    `Reply with JSON only: {"t":[{"i":<number>,"en":"...","ar":"..."}, ...]} with one entry per input line, same i values.`
+    `You are an expert subtitle translator for the Saudi Pro League's content team (football interviews, behind-the-scenes, press conferences). Speech may be in any language.`,
+    `Each input item is one spoken sentence "s" and a number of subtitle lines "n". Translate the WHOLE sentence into natural English ("en") and natural Modern Standard Arabic, الفصحى ("ar"), then split each translation into exactly n lines that read naturally in order. Each line must be at most ${max} characters.`,
+    `Quality rules:`,
+    `- Translate the meaning like a professional, never word-for-word. Use the surrounding sentences to understand context and to fix speech-recognition mistakes (e.g. "Ahlifans" = Al-Ahli fans).`,
+    `- Drop spoken fillers: "you know", "like", "I mean", "uh", "so" at the start. Never translate "you know" as تعرف.`,
+    `- Football Arabic: retire = يعتزل/الاعتزال, loan = إعارة, fans = الجماهير, derby = الديربي, coach = المدرب, teammates = زملائي, shirt = قميص, signing = صفقة/التعاقد, pitch = أرضية الملعب, league = الدوري.`,
+    `- Clubs and places: Al-Ahli=الأهلي, Ahlawi=أهلاوي, Al-Ittihad=الاتحاد, Al-Hilal=الهلال, Hilali=هلالي, Al-Nassr=النصر, Jeddah=جدة, Riyadh=الرياض, Dammam=الدمام.`,
+    gloss.length ? `- Always spell these names exactly: ${gloss.join('; ')}.` : '',
+    `- If the sentence was spoken in Arabic, "ar" is exactly what was said, inside parentheses, e.g. ["(والله برد)"], and "en" is its translation.`,
+    `- Singing: en ["♪ (singing) ♪"], ar ["♪ (يغني) ♪"]. Only filler sounds or unintelligible: empty strings.`,
+    `Example input: [{"i":7,"n":2,"s":"Well, you said similar Ahlifans and Turkish fans, very similar."},{"i":8,"n":1,"s":"You want to retire early?"},{"i":9,"n":2,"s":"Because I really feel this, you know, if I wish, I can, I will be happy, you know."}]`,
+    `Example output: {"t":[{"i":7,"en":["You said Al-Ahli fans and Turkish fans","are very similar."],"ar":["قلتَ إن جماهير الأهلي والجماهير التركية","متشابهة جدًا"]},{"i":8,"en":["Do you want to retire here?"],"ar":["هل تريد أن تعتزل هنا؟"]},{"i":9,"en":["Because I really feel it,","if I can, I'll be happy."],"ar":["لأنني أشعر بذلك حقًا،","لو استطعت، سأكون سعيدًا"]}]}`,
+    `Reply with JSON only, one entry per input item, same i values, arrays of exactly n lines.`
   ].filter(Boolean).join('\n');
-  const prev = ctx.length ? 'Previous lines for context (already done, do not output them):\n' + ctx.map(c => `- ${c.src}  =>  ${c.en} | ${c.ar}`).join('\n') + '\n\n' : '';
-  const user = prev + 'Lines:\n' + JSON.stringify(batch.map(c => ({ i: c.id, s: c.src })));
+  const prev = ctx.length ? 'Earlier in the conversation (already translated, for context only):\n' + ctx.map(u => `- ${u.s} => ${u.cues.map(c => c.ar).join(' ')}`).join('\n') + '\n\n' : '';
+  const next = opt.next && opt.next.length ? '\nWhat is said next (context only, do not translate): ' + opt.next.map(u => u.s).join(' ') + '\n' : '';
+  const user = prev + 'Translate:\n' + JSON.stringify(batch.map(u => ({ i: u.i, n: u.n, s: u.s }))) + next;
   return { sys, user };
+}
+// Fit a translation into exactly n lines: use the model's lines when the count matches, else re-split by words.
+export function fitLines(lines, n) {
+  let arr = (Array.isArray(lines) ? lines : [lines]).map(oneLine).filter(x => x !== '');
+  if (arr.length === n) return arr;
+  const words = arr.join(' ').split(' ').filter(Boolean);
+  if (!words.length) return Array(n).fill('');
+  if (n === 1) return [words.join(' ')];
+  const out = []; let k = 0;
+  for (let j = 0; j < n; j++) {
+    const take = Math.round((words.length - k) / (n - j));
+    out.push(words.slice(k, k + take).join(' ')); k += take;
+  }
+  return out;
 }
 export function parseReply(txt) {
   let s = String(txt).replace(/<think>[\s\S]*?<\/think>/g, '').trim();
@@ -177,10 +213,10 @@ export function parseReply(txt) {
   try {
     const j = JSON.parse(s);
     const arr = Array.isArray(j) ? j : (j.t || j.lines || j.translations || []);
-    for (const x of arr) if (x && x.i !== undefined) map.set(+x.i, { en: oneLine(x.en ?? ''), ar: oneLine(x.ar ?? '') });
+    for (const x of arr) if (x && x.i !== undefined) map.set(+x.i, { en: x.en ?? '', ar: x.ar ?? '' });
   } catch (e) {
     for (const m of s.matchAll(/\{[^{}]*?"i"\s*:\s*(\d+)[^{}]*\}/g)) {
-      try { const x = JSON.parse(m[0]); map.set(+x.i, { en: oneLine(x.en ?? ''), ar: oneLine(x.ar ?? '') }); } catch (_) {}
+      try { const x = JSON.parse(m[0]); map.set(+x.i, { en: x.en ?? '', ar: x.ar ?? '' }); } catch (_) {}
     }
   }
   return map;
