@@ -10,7 +10,15 @@ export function loadFonts() {
   return fontsReady;
 }
 
-export const DEFAULT_STYLE = { font: 'medium', size: 4.6, pos: 80, look: 'box', color: '#ffffff', lang: 'ar' };
+export const DEFAULT_STYLE = { font: 'medium', look: 'box', color: '#ffffff', lang: 'ar', scale: 1, shift: 0 };
+// House defaults per frame shape: size = % of frame width, pos = % from top (line centre).
+export function formatDefaults(W, H) {
+  const r = H / W;
+  if (r >= 1.5) return { name: '9:16', size: 4.6, pos: 72 };   // vertical reels / stories
+  if (r >= 1.05) return { name: '4:5', size: 4.4, pos: 79 };   // feed posts
+  if (r >= 0.9) return { name: '1:1', size: 4.2, pos: 82 };
+  return { name: '16:9', size: 1.75, pos: 88 };                  // landscape
+}
 
 const isAr = t => /[\u0600-\u06FF]/.test(t);
 
@@ -20,20 +28,21 @@ export function drawCaption(ctx, W, H, text, st) {
   text = String(text || '').replace(/\s+/g, ' ').trim();
   if (!text) return;
   const f = FONTS.medium; // house style: always Lama Sans Medium
-  const base = Math.min(W, H) * st.size / 100;
+  const d = formatDefaults(W, H);
+  const base = W * d.size / 100 * (st.scale || 1);
   const maxW = W * 0.86;
   let px = base;
   ctx.font = `${px}px "${f.name}"`;
   let w = ctx.measureText(text).width;
   if (w > maxW) { px = Math.max(base * 0.55, px * maxW / w); ctx.font = `${px}px "${f.name}"`; w = ctx.measureText(text).width; }
-  const x = W / 2, y = H * st.pos / 100;
+  const x = W / 2, y = H * Math.min(95, Math.max(5, d.pos + (st.shift || 0))) / 100;
   ctx.direction = isAr(text) ? 'rtl' : 'ltr';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   // house style: black box with rounded corners, always
   const padX = px * 0.6, h = px * 1.6;
-  ctx.fillStyle = 'rgba(0,0,0,0.88)';
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
   roundRect(ctx, x - w / 2 - padX, y - h / 2, w + padX * 2, h, h * 0.32);
   ctx.fill();
   ctx.fillStyle = st.color || '#fff';
