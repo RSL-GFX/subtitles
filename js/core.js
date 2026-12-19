@@ -333,3 +333,26 @@ export function snapToSpeech(cues, segs) {
   }
   return out;
 }
+
+// ---------- words on screen (1-5) for burned-in captions ----------
+// Splits each caption into balanced chunks of at most n words, timed across the spoken part of the line.
+export function chunkCues(cues, field, n) {
+  if (!n || n >= 99) return cues;
+  const out = [];
+  for (const c of cues) {
+    const words = oneLine(c[field]).split(' ').filter(Boolean);
+    if (words.length <= n) { out.push(c); continue; }
+    const k = Math.ceil(words.length / n), groups = [];
+    let i = 0;
+    for (let g = 0; g < k; g++) { const take = Math.round((words.length - i) / (k - g)); groups.push(words.slice(i, i + take).join(' ')); i += take; }
+    const showEnd = c.showEnd ?? c.end, speechEnd = Math.max(c.start + 0.4 * k, Math.min(c.end, showEnd));
+    const total = groups.reduce((a, g) => a + g.length + 2, 0);
+    let t = c.start;
+    groups.forEach((g, j) => {
+      const s = t; t += (speechEnd - c.start) * (g.length + 2) / total;
+      const last = j === groups.length - 1;
+      out.push({ ...c, id: c.id + '_' + j, [field]: g, start: s, end: last ? c.end : t, showEnd: last ? showEnd : t - 0.02 });
+    });
+  }
+  return out;
+}
