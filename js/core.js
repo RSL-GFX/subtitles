@@ -175,6 +175,7 @@ export function buildPrompt(batch, ctx, opt) {
     `Each input item is one spoken sentence "s" and a number of subtitle lines "n". Translate the WHOLE sentence into natural English ("en") and natural Modern Standard Arabic, الفصحى ("ar"), then split each translation into exactly n lines that read naturally in order. Each line must be at most ${max} characters.`,
     `Quality rules:`,
     `- Translate the meaning like a professional, never word-for-word. Use the surrounding sentences to understand context and to fix speech-recognition mistakes (e.g. "Ahlifans" = Al-Ahli fans).`,
+    `- Speech recognition often mishears Saudi names. Fix them from context: "Cedda", "Jedda", "Jeda" = Jeddah (جدة); "Ali Kihal", "Alithihad", "Itti had", "Al-Ittihad Ishi" = Al-Ittihad (الاتحاد); "Alley", "Ahly", "Ali fans" = Al-Ahli (الأهلي); "Hilary", "Hilal" = Al-Hilal (الهلال); "Naser", "Nasr" = Al-Nassr (النصر). Also correct the English line.`,
     `- Drop spoken fillers: "you know", "like", "I mean", "uh", "so" at the start. Never translate "you know" as تعرف.`,
     `- Football Arabic: retire = يعتزل/الاعتزال, loan = إعارة, fans = الجماهير, derby = الديربي, coach = المدرب, teammates = زملائي, shirt = قميص, signing = صفقة/التعاقد, pitch = أرضية الملعب, league = الدوري.`,
     `- Clubs and places: Al-Ahli=الأهلي, Ahlawi=أهلاوي, Al-Ittihad=الاتحاد, Al-Hilal=الهلال, Hilali=هلالي, Al-Nassr=النصر, Jeddah=جدة, Riyadh=الرياض, Dammam=الدمام.`,
