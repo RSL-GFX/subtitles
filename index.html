@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797706420">
+<meta name="spl-build" content="1797706794">
 <link rel="icon" href="assets/rsl_logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -142,6 +142,12 @@ body:not(.short) .dlsrt .hint{display:none}
 .switch i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
 .switch input:checked+i{background:var(--gold)}.switch input:checked+i::after{left:19px}
 .seg button small{display:block;font-size:9px;opacity:.75;font-weight:500;margin-top:2px}
+.drgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.drcard{background:var(--deep);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.drcard .th{aspect-ratio:4/5;background:#000 center/contain no-repeat;display:grid;place-items:center;color:var(--mut);font-size:11px}
+.drcard .meta{padding:10px 12px}.drcard b{display:block;font-size:13px;word-break:break-word}.drcard small{color:var(--mut);font-size:11px}
+.drcard .acts{display:flex;gap:6px;padding:0 10px 10px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 18px;border-radius:999px;font-weight:600;z-index:60;display:none}
 #gate{position:fixed;inset:0;z-index:50;background:radial-gradient(900px 500px at 0% 100%,rgba(31,46,74,.45),transparent 60%),#000;display:grid;place-items:center;padding:20px}
 #gate form{width:min(360px,100%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
 #gate img{width:96px;height:96px;object-fit:contain;margin-bottom:6px}
@@ -155,6 +161,7 @@ body:not(.short) .dlsrt .hint{display:none}
 <header class="top">
   <a class="brand" href="../" title="Back to SPL Studio" style="color:inherit;text-decoration:none"><img src="assets/rsl_logo.png" alt=""><div><b>Captions</b><small>← SPL Studio</small></div></a>
   <div class="modes" id="modes"><button data-m="short" class="on">Short video<small>Captions on video</small></button><button data-m="long">Long video<small>Audio → SRT</small></button></div>
+  <button class="btn sm" id="draftsBtn" type="button">Drafts</button>
   <div class="gpu" id="gpu"><i></i><span>Checking GPU…</span></div>
 </header>
 
@@ -209,6 +216,12 @@ Benzema = بنزيمة</textarea>
   </aside>
 
   <section>
+    <div class="panel" id="drafts" style="display:none">
+      <h3>Drafts</h3>
+      <p class="hint" id="drNote" style="margin-top:0"></p>
+      <div class="drgrid" id="drGrid"></div>
+      <div class="btns" style="margin-top:14px"><button class="btn sm" id="drBack" type="button">← Back</button></div>
+    </div>
     <div class="panel" id="start">
       <div id="drop">
         <b class="long-only">Drop audio or video</b><b class="short-only">Drop a short video</b>
@@ -246,6 +259,7 @@ Benzema = بنزيمة</textarea>
       </div>
       <div class="dl">
         <button class="btn big pri short-only" id="vidDl" type="button">⬇ Download video</button>
+        <button class="btn big" id="draftSave" type="button">Save draft</button>
         <div class="dlsrt"><span class="hint">Subtitle files:</span>
           <button class="btn sm" id="dlAr">Arabic SRT</button>
           <button class="btn sm" id="dlEn">English SRT</button>
@@ -272,10 +286,11 @@ Benzema = بنزيمة</textarea>
       </div>
   </section>
 </main>
+<div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797706420';
-import * as V from './js/captions.js?v=1797706420';
+import * as C from './js/core.js?v=1797706794';
+import * as V from './js/captions.js?v=1797706794';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -358,6 +373,7 @@ const opt = () => ({ maxChars: mode === 'short' ? (+$('#maxs').value || 28) : (+
 
 // ---------- UI helpers ----------
 function view(v) {
+  $('#drafts').style.display = v === 'drafts' ? 'block' : 'none';
   const on = v === 'ed' && state.cues.length;
   $('#chatIn').placeholder = on ? 'e.g. اكتب ديميرال مو دميرال · line 12 should say … · captions are 0.3s late' : 'Tell me what to fix · اكتب التعديل'; $('#start').style.display = v === 'start' ? '' : 'none'; $('#prog').style.display = v === 'prog' ? 'block' : 'none'; $('#ed').style.display = v === 'ed' ? 'block' : 'none'; }
 function step(name, st, info = '') {
@@ -380,7 +396,7 @@ drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (!f) 
 $('#srtBtn').onclick = () => $('#srtFile').click();
 $('#srtFile').onchange = e => e.target.files[0] && importSRT(e.target.files[0]);
 $('#cancel').onclick = () => { cancelled = true; if (asrWorker) { asrWorker.terminate(); asrWorker = null; } live('Cancelled.'); setTimeout(() => view(state.cues.length ? 'ed' : 'start'), 400); };
-$('#newBtn').onclick = () => { view('start'); };
+$('#newBtn').onclick = () => { DR.cur = null; view('start'); };
 if (ls.get('spl-project')) { $('#resume').style.display = ''; $('#resume').onclick = () => { try { state = JSON.parse(ls.get('spl-project')); openEditor(); } catch (e) {} }; }
 
 // ---------- decode media to 16 kHz mono ----------
@@ -398,7 +414,7 @@ async function decode(file) {
 // ---------- main pipeline ----------
 async function run(file) {
   if (!gpuInfo.ok) { alert('WebGPU is not available in this browser. Use Chrome or Edge on a computer.'); return; }
-  cancelled = false; currentFile = file;
+  cancelled = false; currentFile = file; DR.cur = null;
   state = { mode, name: file.name.replace(/\.[^.]+$/, ''), cues: [], kind: file.type.startsWith('video') || /\.(mp4|mov|mkv|webm)$/i.test(file.name) ? 'video' : 'audio' };
   setMedia(file);
   view('prog'); $('#progTitle').textContent = state.name;
@@ -457,7 +473,7 @@ function transcribe(audio) {
   return new Promise((resolve, reject) => {
     step('asrload', 'on');
     const t0 = Date.now(); let tAsr = 0;
-    asrWorker = new Worker('./js/asr-worker.js?v=1797706420', { type: 'module' });
+    asrWorker = new Worker('./js/asr-worker.js?v=1797706794', { type: 'module' });
     asrWorker.onmessage = ({ data: d }) => {
       if (d.type === 'load') { step('asrload', 'on', mb(d.loaded) + ' / ' + mb(d.total)); bar(d.loaded / d.total); }
       else if (d.type === 'ready') { step('asrload', 'done'); step('asr', 'on', '0%'); tAsr = Date.now(); bar(0); }
@@ -735,6 +751,71 @@ $('#chatForm').onsubmit = async e => {
     else say((reply ? reply + '\n' : '') + `✓ ${res.changed} change${res.changed > 1 ? 's' : ''}`, 'bot', true);
   } catch (err) { console.error(err); thinking.textContent = 'Something went wrong: ' + (err.message || err); undoStack.pop(); }
 };
+
+// ---------- drafts (IndexedDB in this browser, video included) ----------
+const DR = { cur: null };
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 2600); }
+function drDb() {
+  if (DR.db) return DR.db;
+  DR.db = new Promise((res, rej) => { const r = indexedDB.open('spl-caption-drafts', 1); r.onupgradeneeded = () => r.result.createObjectStore('drafts', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  return DR.db;
+}
+async function drTx(mode, fn) { const db = await drDb(); return new Promise((res, rej) => { const t = db.transaction('drafts', mode), s = t.objectStore('drafts'); const r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); }
+const drAll = () => drTx('readonly', s => s.getAll());
+const drGet = id => drTx('readonly', s => s.get(id));
+const drPut = d => drTx('readwrite', s => s.put(d));
+const drDel = id => drTx('readwrite', s => s.delete(id));
+function drThumb() {
+  try {
+    const v = $('#stage video'); if (!v || !v.videoWidth) return null;
+    const W = 320, H = Math.round(W * v.videoHeight / v.videoWidth), c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.drawImage(v, 0, 0, W, H); const p = $('#prev'); if (p && p.width) x.drawImage(p, 0, 0, W, H);
+    return c.toDataURL('image/jpeg', 0.7);
+  } catch (e) { return null; }
+}
+$('#draftSave').onclick = async () => {
+  if (!state.cues.length) return;
+  const name = prompt(DR.cur ? 'Draft name (same name updates this draft):' : 'Save draft as:', DR.cur ? DR.cur.name : (state.name || 'Captions'));
+  if (name === null) return;
+  const id = DR.cur && name.trim() === DR.cur.name ? DR.cur.id : 'd' + Date.now();
+  const d = { id, name: name.trim() || state.name || 'Captions', updated: Date.now(), mode: state.mode || mode, kind: state.kind, arabicSpeech: !!state.arabicSpeech,
+    cues: JSON.parse(JSON.stringify(state.cues)), style: { ...style }, file: currentFile || null, fileName: currentFile ? currentFile.name : '', thumb: drThumb() };
+  try { await drPut(d); DR.cur = { id: d.id, name: d.name }; toast('Saved to Drafts'); }
+  catch (e) { console.error(e); toast(/quota/i.test(String(e && e.name || e)) ? 'Not enough space in this browser. Delete some drafts and try again.' : 'Could not save the draft in this browser.'); }
+};
+async function drList() {
+  let list = [];
+  try { list = (await drAll()).sort((a, b) => b.updated - a.updated); } catch (e) { $('#drNote').textContent = 'This browser does not allow saving drafts (private browsing can block it).'; $('#drGrid').innerHTML = ''; return; }
+  $('#drNote').textContent = list.length ? list.length + (list.length === 1 ? ' draft' : ' drafts') + ' saved in this browser. Drafts stay on this computer only.' : 'No drafts yet. After captions are made, use “Save draft” under the video to keep it and come back later.';
+  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  $('#drGrid').innerHTML = list.map(d => `<div class="drcard" data-id="${d.id}">
+    <div class="th" style="${d.thumb ? `background-image:url(${d.thumb})` : ''}">${d.thumb ? '' : (d.mode === 'long' ? 'Long video · SRT' : 'No preview')}</div>
+    <div class="meta"><b>${esc(d.name)}</b><small>${d.mode === 'long' ? 'Long video' : 'Short video'} · ${d.cues.length} lines · ${when(d.updated)}</small></div>
+    <div class="acts"><button class="btn sm pri" data-a="open">Open</button><button class="btn sm" data-a="ren">Rename</button><button class="btn sm" data-a="del">Delete</button></div></div>`).join('');
+}
+$('#drGrid').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = b.closest('.drcard').dataset.id, a = b.dataset.a;
+  if (a === 'open') {
+    const d = await drGet(id); if (!d) { toast('Draft not found'); return; }
+    if (d.mode && d.mode !== mode) setMode(d.mode);
+    state = { mode: d.mode, name: d.name, cues: d.cues, kind: d.kind, arabicSpeech: d.arabicSpeech };
+    Object.assign(style, d.style || {}, { font: 'medium' }); $('#capSize').value = style.scale || 1; $('#capPos').value = style.shift || 0;
+    for (const [sid, k] of Object.entries(segMap)) $('#' + sid).querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === style[k]));
+    currentFile = d.file ? new File([d.file], d.fileName || 'video.mp4', { type: d.file.type }) : null;
+    setMedia(currentFile); DR.cur = { id: d.id, name: d.name }; save(); openEditor();
+  } else if (a === 'del') {
+    if (b.dataset.sure) { await drDel(id); if (DR.cur && DR.cur.id === id) DR.cur = null; drList(); toast('Draft deleted'); }
+    else { b.dataset.sure = '1'; b.textContent = 'Sure?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 3000); }
+  } else if (a === 'ren') {
+    const d = await drGet(id); const n = prompt('Rename draft:', d.name); if (!n || !n.trim()) return;
+    d.name = n.trim(); await drPut(d); if (DR.cur && DR.cur.id === id) DR.cur.name = d.name; drList();
+  }
+};
+let lastView = 'start';
+$('#draftsBtn').onclick = () => { lastView = $('#ed').style.display === 'block' ? 'ed' : 'start'; view('drafts'); drList(); };
+$('#drBack').onclick = () => view(lastView);
 </script>
 </body>
 </html>
