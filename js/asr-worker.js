@@ -5,12 +5,16 @@ env.allowLocalModels = false;
 env.useBrowserCache = true;
 
 const MODEL = 'onnx-community/whisper-large-v3-turbo_timestamped';
-let asr = null;
+let asr = null, loading = null;
 
-async function load(fp16) {
-  if (asr) return asr;
-  try { return await loadWith(fp16 ? 'fp16' : 'q4'); }
-  catch (e) { if (!fp16) throw e; asr = null; return await loadWith('q4'); } // weaker graphics: smaller speech model
+// The worker stays alive between videos, so the model is loaded once per visit (and can be warmed up in advance).
+function load(fp16) {
+  if (asr) return Promise.resolve(asr);
+  if (!loading) loading = (async () => {
+    try { return await loadWith(fp16 ? 'fp16' : 'q4'); }
+    catch (e) { if (!fp16) throw e; asr = null; return await loadWith('q4'); } // weaker graphics: smaller speech model
+  })().catch(e => { loading = null; throw e; });
+  return loading;
 }
 async function loadWith(enc) {
   const files = new Map();
@@ -29,6 +33,7 @@ async function loadWith(enc) {
 }
 
 self.onmessage = async ({ data }) => {
+  if (data.type === 'warm') { try { await load(data.fp16); postMessage({ type: 'warm' }); } catch (e) { postMessage({ type: 'warmfail', message: String(e && e.message || e) }); } return; }
   if (data.type !== 'run') return;
   try {
     const p = await load(data.fp16);

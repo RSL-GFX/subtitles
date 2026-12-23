@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797723600">
+<meta name="spl-build" content="1797723700">
 <link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -247,7 +247,7 @@ Benzema = بنزيمة</textarea>
         <div class="step" data-s="asrload"><i></i><span>Loading speech model</span><small></small></div>
         <div class="step" data-s="asr"><i></i><span>Transcribing</span><small></small></div>
         <div class="step" data-s="mtload"><i></i><span>Loading translator</span><small></small></div>
-        <div class="step" data-s="mt"><i></i><span>Translating to English + Arabic</span><small></small></div>
+        <div class="step" data-s="mt"><i></i><span>Translating</span><small></small></div>
       </div>
       <div class="bar"><span id="bar"></span></div>
       <div id="live"></div>
@@ -291,8 +291,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797723600';
-import * as V from './js/captions.js?v=1797723600';
+import * as C from './js/core.js?v=1797723700';
+import * as V from './js/captions.js?v=1797723700';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -368,11 +368,23 @@ const opt = () => ({ maxChars: mode === 'short' ? (+$('#maxs').value || 28) : (+
     }
     el.querySelector('span').textContent = 'GPU ready' + (a.info && a.info.vendor ? ' · ' + a.info.vendor : '');
     el.className = 'gpu ok';
+    if (!safari) warmUp();
   } catch (e) {
     el.className = 'gpu err'; el.querySelector('span').textContent = 'No WebGPU';
     $('#warn').innerHTML = `<div class="note err">This browser can't use the graphics card (WebGPU). Open the site in Google Chrome on a laptop or desktop, and keep Chrome and (on Windows) the graphics drivers up to date. You can still open and edit SRT files.</div>`;
   }
 })();
+
+// Returning visitors: when the models are already downloaded, start loading them as soon as the page opens,
+// so a video dropped a moment later goes straight to work. Nothing is downloaded here for first-time visitors.
+async function warmUp() {
+  try {
+    const webllm = await import(WEBLLM);
+    if (!(await webllm.hasModelInCache($('#model').value))) return;
+    if (!asrWorker) { asrWorker = makeAsrWorker(); asrWorker.postMessage({ type: 'warm', fp16: gpuInfo.f16 }); }
+    preloadEngine();
+  } catch (e) { console.warn('warm-up skipped', e); }
+}
 
 // ---------- UI helpers ----------
 function view(v) {
@@ -427,7 +439,9 @@ async function run(file) {
     const audio = await decode(file);
     step('decode', 'done', fmtT(audio.length / 16000));
     const vadP = detectSpeech(audio.slice()); // runs on the CPU while the speech model uses the GPU
+    const engP = preloadEngine(); // the translator loads at the same time as the speech model works
     const words = await transcribe(audio);
+    if (!(await waitEngineQuietly(engP)) && asrWorker) { asrWorker.terminate(); asrWorker = null; } // tight on memory: free the speech model first
     try { localStorage.setItem('spl-debug-words', JSON.stringify(words)); } catch (e) {}
     if (cancelled) return;
     let cues = C.groupWords(C.cleanWords(words), mode === 'short' ? { maxSrcChars: 40, maxDur: 4, pause: 0.45 } : { maxSrcChars: Math.round(opt().maxChars * 1.1) });
@@ -450,6 +464,13 @@ async function run(file) {
   }
 }
 
+// While transcription finishes, show the translator's progress; returns whether it loaded.
+async function waitEngineQuietly(p) {
+  if (engine && engineId === $('#model').value) return true;
+  if (!p) return false;
+  if (!engine) live('Getting the translator ready…');
+  return !!(await p);
+}
 function detectSpeech(audio) {
   return new Promise(resolve => {
     try {
@@ -472,16 +493,17 @@ function setCapLang(l) {
   style.lang = l; saveStyle();
   $('#capLang').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === l));
 }
+const makeAsrWorker = () => new Worker('./js/asr-worker.js?v=' + document.querySelector('meta[name="spl-build"]').content, { type: 'module' });
 function transcribe(audio) {
   return new Promise((resolve, reject) => {
     step('asrload', 'on');
     const t0 = Date.now(); let tAsr = 0;
-    asrWorker = new Worker('./js/asr-worker.js?v=1797723600', { type: 'module' });
+    if (!asrWorker) asrWorker = makeAsrWorker();
     asrWorker.onmessage = ({ data: d }) => {
       if (d.type === 'load') { step('asrload', 'on', mb(d.loaded) + ' / ' + mb(d.total)); bar(d.loaded / d.total); }
-      else if (d.type === 'ready') { step('asrload', 'done'); step('asr', 'on', '0%'); tAsr = Date.now(); bar(0); }
+      else if (d.type === 'ready') { step('asrload', 'done', fmtT((Date.now() - t0) / 1000)); step('asr', 'on', '0%'); tAsr = Date.now(); bar(0); }
       else if (d.type === 'progress') { step('asr', 'on', Math.round(d.done * 100) + '%  ' + eta(tAsr, d.done)); bar(d.done); if (d.text) live('“' + d.text.trim().slice(-140) + '”'); }
-      else if (d.type === 'done') { state.langs = d.langs; step('asr', 'done', d.words.length + ' words · ' + [...new Set(d.langs || [])].join('/')); asrWorker.terminate(); asrWorker = null; resolve(d.words); }
+      else if (d.type === 'done') { state.langs = d.langs; step('asr', 'done', d.words.length + ' words · ' + [...new Set(d.langs || [])].join('/') + ' · ' + fmtT((Date.now() - tAsr) / 1000)); resolve(d.words); }
       else if (d.type === 'error') { asrWorker.terminate(); asrWorker = null; reject(new Error(d.message)); }
     };
     asrWorker.onerror = e => { reject(new Error(e.message || 'Speech model failed to start')); };
@@ -490,24 +512,46 @@ function transcribe(audio) {
 }
 
 const MODEL_CHAIN = ['Qwen3.5-9B-q4f16_1-MLC', 'Qwen3.5-4B-q4f16_1-MLC', 'Qwen3.5-2B-q4f16_1-MLC'];
+const WEBLLM = 'https://esm.run/@mlc-ai/web-llm@0.2.89';
+let enginePending = null, engineMs = 0;
+async function loadEngine(id, quiet) {
+  const webllm = await import(WEBLLM);
+  if (engine) { try { await engine.unload(); } catch (e) {} engine = null; engineId = null; }
+  const t0 = Date.now();
+  engine = await webllm.CreateMLCEngine(id, {
+    initProgressCallback: r => {
+      step('mtload', 'on', Math.round((r.progress || 0) * 100) + '%');
+      if (!quiet) { bar(r.progress || 0); live(r.text || ''); }
+    }
+  });
+  engineId = id; engineMs = Date.now() - t0;
+  step('mtload', 'done', fmtT(engineMs / 1000));
+  return engine;
+}
+// Starts loading the translator in the background (while the speech model works). Never steps down a size:
+// if it fails here it is retried properly once the speech model is done.
+function preloadEngine() {
+  const id = $('#model').value;
+  if ((engine && engineId === id) || enginePending) return enginePending;
+  enginePending = loadEngine(id, true).catch(e => { console.warn('Translator preload failed', e); engine = null; engineId = null; return null; })
+    .finally(() => { enginePending = null; });
+  return enginePending;
+}
 async function getEngine() {
+  if (enginePending) await enginePending;
   let id = $('#model').value;
-  if (engine && engineId === id) return engine;
+  if (engine && engineId === id) { step('mtload', 'done', engineMs ? fmtT(engineMs / 1000) : 'ready'); return engine; }
   step('mtload', 'on');
-  const webllm = await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
-  if (engine) { try { await engine.unload(); } catch (e) {} engine = null; }
   // if this computer can't hold the chosen model, step down to a smaller one automatically
   for (let k = Math.max(0, MODEL_CHAIN.indexOf(id)); k < MODEL_CHAIN.length; k++) {
     id = MODEL_CHAIN[k];
     try {
-      engine = await webllm.CreateMLCEngine(id, {
-        initProgressCallback: r => { step('mtload', 'on', Math.round((r.progress || 0) * 100) + '%'); bar(r.progress || 0); live(r.text || ''); }
-      });
+      await loadEngine(id, false);
       if ($('#model').value !== id) { $('#model').value = id; ls.set('spl-model', id); }
-      engineId = id; step('mtload', 'done'); return engine;
+      return engine;
     } catch (e) {
       console.warn('Model failed to load', id, e);
-      engine = null;
+      engine = null; engineId = null;
       if (k === MODEL_CHAIN.length - 1) throw new Error('This computer could not load the translator (' + (e.message || e) + '). Try closing other tabs and apps.');
       live('This computer can\'t hold the ' + id.split('-')[1] + ' model; switching to a lighter one…');
     }
@@ -523,22 +567,26 @@ async function ask(eng, sys, user) {
 }
 
 async function translate(cues, only = null, note = '') {
-  const o = { ...opt(), note, arabicVideo: !!state.arabicSpeech };
+  if (state.arabicSpeech === undefined) state.arabicSpeech = C.mostlyArabic(cues.map(c => c.src).join(' '));
+  const T = state.arabicSpeech ? 'en' : 'ar', O = T === 'en' ? 'ar' : 'en';
+  const o = { ...opt(), note, arabicVideo: !!state.arabicSpeech, target: T };
   const eng = await getEngine();
+  // the original-language side is the transcript itself; only the caption language is generated
+  for (const c of cues) if (!String(c[O] || '').trim()) c[O] = C.oneLine(c.src);
   let U = C.units(cues, mode === 'short');
   if (only) U = U.filter(u => u.cues.some(c => only.has(c.id)));
   step('mt', 'on', '0 / ' + cues.length); bar(0);
   const t0 = Date.now();
   const apply = (u, r) => {
-    const en = C.fitLines(r.en, u.n), ar = C.fitLines(r.ar, u.n);
-    u.cues.forEach((c, j) => { c.en = en[j] || ''; c.ar = ar[j] || ''; });
+    const t = C.fitLines(r[T], u.n);
+    u.cues.forEach((c, j) => { c[T] = t[j] || ''; });
   };
   let i = 0;
   while (i < U.length) {
     if (cancelled) return;
-    // batches of whole sentences, up to ~12 subtitle lines
+    // batches of whole sentences, up to ~16 subtitle lines (fewer, larger requests)
     const batch = []; let lines = 0;
-    while (i < U.length && (lines + U[i].n <= 12 || !batch.length)) { batch.push(U[i]); lines += U[i].n; i++; }
+    while (i < U.length && (lines + U[i].n <= 16 || !batch.length)) { batch.push(U[i]); lines += U[i].n; i++; }
     const all = C.units(cues, mode === 'short'), ctx = all.slice(Math.max(0, batch[0].i - 3), batch[0].i);
     const P = C.buildPrompt(batch, ctx, { ...o, next: all.slice(batch[batch.length - 1].i + 1, batch[batch.length - 1].i + 3) });
     const map = C.parseReply(await ask(eng, P.sys, P.user));
@@ -548,24 +596,25 @@ async function translate(cues, only = null, note = '') {
       if (r) apply(u, r);
     }
     // shorten any line over the limit (whole sentence re-done so it still reads naturally)
-    const long = batch.filter(u => u.cues.some(c => c.ar.length > o.maxChars || c.en.length > o.maxChars));
+    // short videos skip this: captions are split into a few words on screen and shrink to fit anyway
+    const long = mode === 'short' ? [] : batch.filter(u => u.cues.some(c => c[T].length > o.maxChars * 1.15));
     if (long.length) {
       const Q = C.buildPrompt(long, ctx, o);
       const fix = C.parseReply(await ask(eng, Q.sys, Q.user + `\nYour previous lines were too long. Keep every line at most ${o.maxChars} characters: say it more briefly, same meaning.`));
       for (const u of long) {
         const r = fix.get(u.i); if (!r) continue;
-        const before = u.cues.map(c => ({ en: c.en, ar: c.ar }));
+        const before = u.cues.map(c => c[T]);
         apply(u, r);
-        u.cues.forEach((c, j) => { if (c.ar.length > before[j].ar.length) c.ar = before[j].ar; if (c.en.length > before[j].en.length) c.en = before[j].en; });
+        u.cues.forEach((c, j) => { if (c[T].length > before[j].length) c[T] = before[j]; });
       }
     }
     const done = batch[batch.length - 1].cues[batch[batch.length - 1].n - 1];
     const k = only ? i : cues.indexOf(done) + 1, tot = only ? U.length : cues.length;
     step('mt', 'on', k + ' / ' + tot + '  ' + eta(t0, k / tot)); bar(k / tot);
-    live(batch.map(u => u.cues.map(c => c.ar).join(' ')).join('  ·  ').slice(0, 160));
+    live(batch.map(u => u.cues.map(c => c[T]).join(' ')).join('  ·  ').slice(0, 160));
     save();
   }
-  step('mt', 'done');
+  step('mt', 'done', fmtT((Date.now() - t0) / 1000));
 }
 
 async function importSRT(file) {

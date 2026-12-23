@@ -134,6 +134,7 @@ export function toTXT(cues, field = 'ar', withTimes = false) {
   cues = cues.filter(c => oneLine(c[field]));
   return '\uFEFF' + cues.map(c => (withTimes ? `[${tc(c.start, '.').slice(0, 8)}] ` : '') + oneLine(c[field])).join('\r\n') + '\r\n';
 }
+export const mostlyArabic = t => { t = String(t || '').replace(/\s/g, ''); return t.length > 0 && t.replace(/[^\u0600-\u06FF]/g, '').length / t.length > 0.5; };
 export const oneLine = s => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
 
 export function parseSRT(text) {
@@ -167,29 +168,34 @@ export function units(cues, single = false) {
   u.forEach((x, i) => { x.i = i; x.s = x.cues.map(c => c.src).join(' '); x.n = x.cues.length; });
   return u;
 }
+// Only the caption language is generated (opt.target 'ar' or 'en'); the other side is the transcript itself.
+// Writing one language instead of two halves the text the translator has to produce.
 export function buildPrompt(batch, ctx, opt) {
   const max = opt.maxChars ?? 42;
+  const T = opt.target === 'en' ? 'en' : 'ar';
   const gloss = glossaryLines(opt.glossary);
+  const lang = T === 'en' ? 'natural English' : 'natural Modern Standard Arabic, الفصحى';
   const sys = [
     `You are an expert subtitle translator for the Saudi Pro League's content team (football interviews, behind-the-scenes, press conferences). Speech may be in any language.`,
-    `Each input item is one spoken sentence "s" and a number of subtitle lines "n". Each item is one on-screen caption; lines around it are given for context. Translate the WHOLE item into natural English ("en") and natural Modern Standard Arabic, الفصحى ("ar"), then split each translation into exactly n lines that read naturally in order. Each line must be at most ${max} characters.`,
+    `Each input item is one spoken sentence "s" and a number of subtitle lines "n". Each item is one on-screen caption; lines around it are given for context. Translate the WHOLE item into ${lang} ("${T}"), then split it into exactly n lines that read naturally in order. Each line must be at most ${max} characters.`,
     `Quality rules:`,
     `- Translate the meaning like a professional, never word-for-word. Use the surrounding sentences to understand context and to fix speech-recognition mistakes (e.g. "Ahlifans" = Al-Ahli fans).`,
-    `- Speech recognition often mishears Saudi names. Fix them from context: "Cedda", "Jedda", "Jeda" = Jeddah (جدة); "Ali Kihal", "Alithihad", "Itti had", "Al-Ittihad Ishi" = Al-Ittihad (الاتحاد); "Alley", "Ahly", "Ali fans" = Al-Ahli (الأهلي); "Hilary", "Hilal" = Al-Hilal (الهلال); "Naser", "Nasr" = Al-Nassr (النصر). Also correct the English line.`,
-    `- Many players speak broken English. Translate what they MEAN into correct, natural Arabic, never word-for-word: "I know him everything" = أعرف عنه كل شيء; "what he want to do, what he do" = ما يريد فعله وما يفعله; "until we can" = قدر ما نستطيع.`,
-    `- Fan chants and songs contain player names: write the names properly, e.g. "Ibanezo de Miral" / "Ibañez e Demiral" = «إيبانيز وديميرال».`,
-    `- Drop spoken fillers: "you know", "like", "I mean", "uh", "so" at the start. Never translate "you know" as تعرف.`,
-    `- Football Arabic: retire = يعتزل/الاعتزال, loan = إعارة, fans = الجماهير, derby = الديربي, coach = المدرب, teammates = زملائي, shirt = قميص, signing = صفقة/التعاقد, pitch = أرضية الملعب, league = الدوري.`,
+    `- Speech recognition often mishears Saudi names. Fix them from context: "Cedda", "Jedda", "Jeda" = Jeddah (جدة); "Ali Kihal", "Alithihad", "Itti had", "Al-Ittihad Ishi" = Al-Ittihad (الاتحاد); "Alley", "Ahly", "Ali fans" = Al-Ahli (الأهلي); "Hilary", "Hilal" = Al-Hilal (الهلال); "Naser", "Nasr" = Al-Nassr (النصر).`,
+    T === 'ar' ? `- Many players speak broken English. Translate what they MEAN into correct, natural Arabic, never word-for-word: "I know him everything" = أعرف عنه كل شيء; "what he want to do, what he do" = ما يريد فعله وما يفعله; "until we can" = قدر ما نستطيع.` : '',
+    T === 'ar' ? `- Fan chants and songs contain player names: write the names properly, e.g. "Ibanezo de Miral" / "Ibañez e Demiral" = «إيبانيز وديميرال».` : `- Fan chants and songs contain player and club names: write the names properly in English.`,
+    `- Drop spoken fillers: "you know", "like", "I mean", "uh", "so" at the start.${T === 'ar' ? ' Never translate "you know" as تعرف.' : ''}`,
+    T === 'ar' ? `- Football Arabic: retire = يعتزل/الاعتزال, loan = إعارة, fans = الجماهير, derby = الديربي, coach = المدرب, teammates = زملائي, shirt = قميص, signing = صفقة/التعاقد, pitch = أرضية الملعب, league = الدوري.` : '',
     `- Clubs and places: Al-Ahli=الأهلي, Ahlawi=أهلاوي, Al-Ittihad=الاتحاد, Al-Hilal=الهلال, Hilali=هلالي, Al-Nassr=النصر, Jeddah=جدة, Riyadh=الرياض, Dammam=الدمام.`,
     gloss.length ? `- Always spell these names exactly: ${gloss.join('; ')}.` : '',
-    opt.arabicVideo ? `- This video is in Arabic (Saudi dialect possible). "ar" is the original Arabic cleaned up (fix recognition errors), WITHOUT parentheses; "en" is a natural English translation of the meaning.` : '',
-    `- If the sentence was spoken in Arabic, "ar" is exactly what was said, inside parentheses, e.g. ["(والله برد)"], and "en" is its translation.`,
-    `- Singing: en ["♪ (singing) ♪"], ar ["♪ (يغني) ♪"]. Only filler sounds or unintelligible: empty strings.`,
-    `Example input: [{"i":7,"n":2,"s":"Well, you said similar Ahlifans and Turkish fans, very similar."},{"i":8,"n":1,"s":"You want to retire early?"},{"i":9,"n":2,"s":"Because I really feel this, you know, if I wish, I can, I will be happy, you know."}]`,
-    `Example output: {"t":[{"i":7,"en":["You said Al-Ahli fans and Turkish fans","are very similar."],"ar":["قلتَ إن جماهير الأهلي والجماهير التركية","متشابهة جدًا"]},{"i":8,"en":["Do you want to retire here?"],"ar":["هل تريد أن تعتزل هنا؟"]},{"i":9,"en":["Because I really feel it,","if I can, I'll be happy."],"ar":["لأنني أشعر بذلك حقًا،","لو استطعت، سأكون سعيدًا"]}]}`,
-    `Reply with JSON only, one entry per input item, same i values, arrays of exactly n lines.`
+    opt.arabicVideo ? `- This video is in Arabic (Saudi dialect possible). Speech recognition errors are common: understand what was meant, then write a natural English translation of the meaning.` : '',
+    T === 'ar' ? `- If a sentence was spoken in Arabic, write exactly what was said, inside parentheses, e.g. ["(والله برد)"].` : '',
+    `- Singing: ${T === 'ar' ? '["♪ (يغني) ♪"]' : '["♪ (singing) ♪"]'}. Only filler sounds or unintelligible: empty strings.`,
+    T === 'ar'
+      ? `Example input: [{"i":7,"n":2,"s":"Well, you said similar Ahlifans and Turkish fans, very similar."},{"i":8,"n":1,"s":"You want to retire early?"}]\nExample output: {"t":[{"i":7,"ar":["قلتَ إن جماهير الأهلي والجماهير التركية","متشابهة جدًا"]},{"i":8,"ar":["هل تريد أن تعتزل مبكرًا؟"]}]}`
+      : `Example input: [{"i":7,"n":2,"s":"والله جماهير الاتحاد ما لها مثيل في الدوري"},{"i":8,"n":1,"s":"نبي نفوز بالديربي"}]\nExample output: {"t":[{"i":7,"en":["Honestly, Al-Ittihad fans","are unmatched in the league"]},{"i":8,"en":["We want to win the derby"]}]}`,
+    `Reply with JSON only, one entry per input item, same i values, "${T}" arrays of exactly n lines.`
   ].filter(Boolean).join('\n');
-  const prev = ctx.length ? 'Earlier in the conversation (already translated, for context only):\n' + ctx.map(u => `- ${u.s} => ${u.cues.map(c => c.ar).join(' ')}`).join('\n') + '\n\n' : '';
+  const prev = ctx.length ? 'Earlier in the conversation (already translated, for context only):\n' + ctx.map(u => `- ${u.s} => ${u.cues.map(c => c[T]).join(' ')}`).join('\n') + '\n\n' : '';
   const note = opt.note ? '\nEditor\'s correction to follow for these lines: ' + opt.note + '\n' : '';
   const next = opt.next && opt.next.length ? '\nWhat is said next (context only, do not translate): ' + opt.next.map(u => u.s).join(' ') + '\n' : '';
   const user = prev + 'Translate:\n' + JSON.stringify(batch.map(u => ({ i: u.i, n: u.n, s: u.s }))) + next + note;
