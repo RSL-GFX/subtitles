@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797724300">
+<meta name="spl-build" content="1797724400">
 <link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -109,6 +109,7 @@ audio{width:100%}
 .tim .grp b{color:#fff;font-variant-numeric:tabular-nums;font-weight:600;min-width:52px;text-align:center}
 .tim button{background:var(--deep);border:1px solid var(--line2);color:#fff;border-radius:999px;min-width:26px;height:26px;padding:0 8px;cursor:pointer;font:700 11px/1 var(--sans)}
 .tim button:hover{border-color:#fff}.tim .man{color:var(--gold);font-weight:700}
+#editBox{padding-bottom:40vh}/* room so the last lines can scroll up to just below the pinned video */
 #tl{padding:8px 10px 6px}#tlc{display:block;width:100%;height:84px;border-radius:10px;background:#050505;border:1px solid var(--line);touch-action:none;cursor:pointer}
 .tlbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}.tlbar .hint{margin:0;font-size:11px}
 .tlz{display:flex;gap:4px}.tlz button{background:var(--deep);border:1px solid var(--line2);color:#fff;border-radius:999px;width:26px;height:26px;cursor:pointer;font:700 13px/1 var(--sans)}.tlz button:hover{border-color:#fff}
@@ -307,8 +308,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797724300';
-import * as V from './js/captions.js?v=1797724300';
+import * as C from './js/core.js?v=1797724400';
+import * as V from './js/captions.js?v=1797724400';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -891,7 +892,7 @@ const TL = (() => {
     if (!h) { drag = { kind: 'seek', x0: x, v00: v0, moved: false }; return; }
     const i = state.cues.findIndex(q => q.id === h.c.id); if (i < 0) return;
     mediaEl.pause();
-    if (selId !== h.c.id) selectLine(h.c.id, false);
+    selectLine(h.c.id, false); showInList(h.c.id);
     drag = { kind: h.kind, id: h.c.id, i, t0: x2t(x), s: h.c.start, e: h.c.showEnd ?? h.c.end, moved: false };
     cv.style.cursor = h.kind === 'm' ? 'grabbing' : 'ew-resize';
   });
@@ -916,7 +917,7 @@ const TL = (() => {
     if (!drag) return;
     const d = drag; drag = null; cv.style.cursor = 'pointer';
     if (d.kind === 'seek') { if (!d.moved && mediaEl) { mediaEl.currentTime = Math.max(0, Math.min(dur(), x2t(px(e)))); } draw(); return; }
-    if (d.moved) { save(); render(); }
+    if (d.moved) { save(); render(); showInList(d.id); }
     else if (mediaEl) { const t = timed.find(q => q.id === d.id); if (t) mediaEl.currentTime = t.start + 0.01; }
     draw();
   }
@@ -945,6 +946,15 @@ addEventListener('keydown', e => {
   if (el && el.blur && el !== document.body && el !== mediaEl) el.blur(); // so a focused button isn't pressed
   if (mediaEl.paused) mediaEl.play(); else mediaEl.pause();
 }, true);
+// Opens the manual list if needed and scrolls the line into view just below the (sticky) video.
+function showInList(id) {
+  if ($('#editBox').hidden) setEditOpen(true);
+  const row = document.querySelector(`.cue[data-id="${id}"]`); if (!row) return;
+  // where the video's bottom edge will be once it is pinned (it pins at its sticky top while the page scrolls)
+  const pl = document.querySelector('#ed .player'), cs = pl && getComputedStyle(pl);
+  const topLimit = cs && cs.position === 'sticky' ? (parseFloat(cs.top) || 0) + pl.offsetHeight + 12 : 80, r = row.getBoundingClientRect();
+  if (r.top < topLimit || r.bottom > innerHeight - 12) scrollBy({ top: r.top - topLimit - Math.max(0, (innerHeight - topLimit - r.height) / 3), behavior: 'smooth' });
+}
 function setEditOpen(open) { $('#editBox').hidden = !open; $('#editSwitch').checked = open; ls.set('spl-edit-open', open ? '1' : ''); }
 $('#editSwitch').onchange = e => setEditOpen(e.target.checked);
 setEditOpen(!!ls.get('spl-edit-open'));
