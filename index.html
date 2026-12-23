@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797724600">
+<meta name="spl-build" content="1797724700">
 <link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -109,7 +109,7 @@ audio{width:100%}
 .tim .grp b{color:#fff;font-variant-numeric:tabular-nums;font-weight:600;min-width:52px;text-align:center}
 .tim button{background:var(--deep);border:1px solid var(--line2);color:#fff;border-radius:999px;min-width:26px;height:26px;padding:0 8px;cursor:pointer;font:700 11px/1 var(--sans)}
 .tim button:hover{border-color:#fff}.tim .man{color:var(--gold);font-weight:700}
-#list{margin:12px 0 4px}#list .empty{padding:14px;border:1px dashed var(--line2);border-radius:12px;font-size:13px}
+#list{margin:12px 0 4px}.player>#list{margin:0;padding:0 10px 10px}#list .empty{padding:14px;border:1px dashed var(--line2);border-radius:12px;font-size:13px}
 #tl{padding:8px 10px 6px}#tlc{display:block;width:100%;height:84px;border-radius:10px;background:#050505;border:1px solid var(--line);touch-action:none;cursor:pointer}
 .tlbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}.tlbar .hint{margin:0;font-size:11px}
 .tlz{display:flex;gap:4px}.tlz button{background:var(--deep);border:1px solid var(--line2);color:#fff;border-radius:999px;width:26px;height:26px;cursor:pointer;font:700 13px/1 var(--sans)}.tlz button:hover{border-color:#fff}
@@ -304,8 +304,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797724600';
-import * as V from './js/captions.js?v=1797724600';
+import * as C from './js/core.js?v=1797724700';
+import * as V from './js/captions.js?v=1797724700';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -712,6 +712,10 @@ function render() {
   if (!state.cues.length) { list.innerHTML = '<div class="empty">No lines.</div>'; return; }
   // with a video attached, the timeline is the list: only the caption clicked on it is shown here for editing
   const one = !!mediaEl, shown = one ? state.cues.filter(c => c.id === selId) : state.cues;
+  // the edit box sits inside the pinned player, right under the timeline; the full list (no video) sits below it
+  const pl = document.querySelector('#ed .player');
+  if (one && list.parentNode !== pl) pl.append(list);
+  else if (!one && list.parentNode === pl) pl.after(list);
   if (one && !shown.length) { list.innerHTML = '<div class="empty">Click a caption on the timeline to edit its text and timing.</div>'; return; }
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const T = Object.fromEntries(timed.map(c => [c.id, c]));
