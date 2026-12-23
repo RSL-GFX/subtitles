@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797724400">
+<meta name="spl-build" content="1797724500">
 <link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -109,7 +109,7 @@ audio{width:100%}
 .tim .grp b{color:#fff;font-variant-numeric:tabular-nums;font-weight:600;min-width:52px;text-align:center}
 .tim button{background:var(--deep);border:1px solid var(--line2);color:#fff;border-radius:999px;min-width:26px;height:26px;padding:0 8px;cursor:pointer;font:700 11px/1 var(--sans)}
 .tim button:hover{border-color:#fff}.tim .man{color:var(--gold);font-weight:700}
-#editBox{padding-bottom:40vh}/* room so the last lines can scroll up to just below the pinned video */
+#list{margin:12px 0 4px}#list .empty{padding:14px;border:1px dashed var(--line2);border-radius:12px;font-size:13px}
 #tl{padding:8px 10px 6px}#tlc{display:block;width:100%;height:84px;border-radius:10px;background:#050505;border:1px solid var(--line);touch-action:none;cursor:pointer}
 .tlbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}.tlbar .hint{margin:0;font-size:11px}
 .tlz{display:flex;gap:4px}.tlz button{background:var(--deep);border:1px solid var(--line2);color:#fff;border-radius:999px;width:26px;height:26px;cursor:pointer;font:700 13px/1 var(--sans)}.tlz button:hover{border-color:#fff}
@@ -276,6 +276,7 @@ Benzema = بنزيمة</textarea>
             <span class="tlz"><button type="button" data-z="-1" title="Zoom out">−</button><button type="button" data-z="1" title="Zoom in">+</button></span></div>
         </div>
       </div>
+      <div id="list"></div>
       <div class="dl">
         <button class="btn big pri short-only" id="vidDl" type="button">⬇ Download video</button>
         <button class="btn big" id="draftSave" type="button">Save draft</button>
@@ -287,15 +288,10 @@ Benzema = بنزيمة</textarea>
         </div>
       </div>
       <div class="tools">
-        <label class="switch"><input type="checkbox" id="editSwitch"><i></i><span>Edit lines manually</span></label>
         <div class="tabs long-only" id="show"><button data-v="both" class="on">Both</button><button data-v="ar">Arabic</button><button data-v="en">English</button></div>
         <span class="sp"></span>
         <button class="btn sm" id="retr">Re-translate</button>
         <button class="btn sm" id="newBtn">New file</button>
-      </div>
-      <div id="editBox" hidden>
-        <div id="list"></div>
-        <p class="hint">Click a line to jump the video there and change its timing: Move shifts the whole line by 0.1 s (hold Shift for 0.5 s), and Start here / End here use the point the video is paused at. Click a time to play that line. Orange = longer than the line limit. Saved automatically.</p>
       </div>
     </div>
       <div class="panel" id="chat"><h3>Fix it in chat</h3>
@@ -308,8 +304,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797724400';
-import * as V from './js/captions.js?v=1797724400';
+import * as C from './js/core.js?v=1797724500';
+import * as V from './js/captions.js?v=1797724500';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -652,7 +648,7 @@ function setMedia(file) {
   if (mediaURL) URL.revokeObjectURL(mediaURL);
   mediaURL = file ? URL.createObjectURL(file) : null;
   const st = $('#stage'); st.querySelectorAll('video,audio,.vwrap').forEach(e => e.remove());
-  if (!file) { mediaEl = null; st.classList.add('audio'); TL.attach(null); return; }
+  if (!file) { mediaEl = null; st.classList.add('audio'); TL.attach(null); if (state.cues && state.cues.length) render(); return; }
   const isV = state.kind === 'video';
   mediaEl = document.createElement(isV ? 'video' : 'audio');
   mediaEl.src = mediaURL; mediaEl.controls = true; mediaEl.preload = 'metadata'; mediaEl.playsInline = true;
@@ -669,6 +665,7 @@ function setMedia(file) {
   mediaEl.addEventListener('timeupdate', tick);
   for (const ev of ['play', 'seeked', 'pause']) mediaEl.addEventListener(ev, () => TL.draw());
   TL.attach(file);
+  if (state.cues && state.cues.length) render();
 }
 function drawPreview() {
   const cv = $('#prev'); if (!cv || !mediaEl || !cv.width) return;
@@ -687,7 +684,7 @@ function tick() {
   $('#capEn').textContent = c && mode !== 'ar' ? c.en : '';
   document.querySelectorAll('.cue.cur').forEach(e => e.classList.remove('cur'));
   drawPreview();
-  if (c) { focusIdx = state.cues.findIndex(x => x.id === c.id); const row = document.querySelector(`.cue[data-id="${c.id}"]`); if (row) { row.classList.add('cur'); if (!mediaEl.paused) row.scrollIntoView({ block: 'nearest' }); } }
+  if (c) { focusIdx = state.cues.findIndex(x => x.id === c.id); const row = document.querySelector(`.cue[data-id="${c.id}"]`); if (row) row.classList.add('cur'); }
 }
 document.querySelectorAll('#show button').forEach(b => b.onclick = () => { document.querySelectorAll('#show button').forEach(x => x.classList.remove('on')); b.classList.add('on'); tick(); });
 
@@ -713,10 +710,13 @@ function render() {
   retimed();
   const max = opt().maxChars, list = $('#list');
   if (!state.cues.length) { list.innerHTML = '<div class="empty">No lines.</div>'; return; }
+  // with a video attached, the timeline is the list: only the caption clicked on it is shown here for editing
+  const one = !!mediaEl, shown = one ? state.cues.filter(c => c.id === selId) : state.cues;
+  if (one && !shown.length) { list.innerHTML = '<div class="empty">Click a caption on the timeline to edit its text and timing.</div>'; return; }
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const T = Object.fromEntries(timed.map(c => [c.id, c]));
-  list.innerHTML = state.cues.map((c, i) => {
-    const t = T[c.id] || c;
+  list.innerHTML = shown.map(c => {
+    const t = T[c.id] || c, i = state.cues.indexOf(c);
     return `<div class="cue${c.id === selId ? ' sel' : ''}" data-id="${c.id}">
       <div class="n">${i + 1}</div>
       <div class="t" title="Play this line">${C.tc(t.start, '.').slice(3, 11)}<br>${C.tc(t.showEnd ?? t.end, '.').slice(3, 11)}</div>
@@ -742,7 +742,8 @@ function timBar(c, t) {
   </div>`;
 }
 function selectLine(id, seek = true) {
-  selId = id;
+  const changed = selId !== id; selId = id;
+  if (changed && mediaEl) render();
   document.querySelectorAll('.cue.sel').forEach(e => e.classList.toggle('sel', +e.dataset.id === id));
   const row = document.querySelector(`.cue[data-id="${id}"]`); if (row) row.classList.add('sel');
   const t = timed.find(x => x.id === id);
@@ -892,7 +893,7 @@ const TL = (() => {
     if (!h) { drag = { kind: 'seek', x0: x, v00: v0, moved: false }; return; }
     const i = state.cues.findIndex(q => q.id === h.c.id); if (i < 0) return;
     mediaEl.pause();
-    selectLine(h.c.id, false); showInList(h.c.id);
+    selectLine(h.c.id, false);
     drag = { kind: h.kind, id: h.c.id, i, t0: x2t(x), s: h.c.start, e: h.c.showEnd ?? h.c.end, moved: false };
     cv.style.cursor = h.kind === 'm' ? 'grabbing' : 'ew-resize';
   });
@@ -917,7 +918,7 @@ const TL = (() => {
     if (!drag) return;
     const d = drag; drag = null; cv.style.cursor = 'pointer';
     if (d.kind === 'seek') { if (!d.moved && mediaEl) { mediaEl.currentTime = Math.max(0, Math.min(dur(), x2t(px(e)))); } draw(); return; }
-    if (d.moved) { save(); render(); showInList(d.id); }
+    if (d.moved) { save(); render(); }
     else if (mediaEl) { const t = timed.find(q => q.id === d.id); if (t) mediaEl.currentTime = t.start + 0.01; }
     draw();
   }
@@ -946,18 +947,6 @@ addEventListener('keydown', e => {
   if (el && el.blur && el !== document.body && el !== mediaEl) el.blur(); // so a focused button isn't pressed
   if (mediaEl.paused) mediaEl.play(); else mediaEl.pause();
 }, true);
-// Opens the manual list if needed and scrolls the line into view just below the (sticky) video.
-function showInList(id) {
-  if ($('#editBox').hidden) setEditOpen(true);
-  const row = document.querySelector(`.cue[data-id="${id}"]`); if (!row) return;
-  // where the video's bottom edge will be once it is pinned (it pins at its sticky top while the page scrolls)
-  const pl = document.querySelector('#ed .player'), cs = pl && getComputedStyle(pl);
-  const topLimit = cs && cs.position === 'sticky' ? (parseFloat(cs.top) || 0) + pl.offsetHeight + 12 : 80, r = row.getBoundingClientRect();
-  if (r.top < topLimit || r.bottom > innerHeight - 12) scrollBy({ top: r.top - topLimit - Math.max(0, (innerHeight - topLimit - r.height) / 3), behavior: 'smooth' });
-}
-function setEditOpen(open) { $('#editBox').hidden = !open; $('#editSwitch').checked = open; ls.set('spl-edit-open', open ? '1' : ''); }
-$('#editSwitch').onchange = e => setEditOpen(e.target.checked);
-setEditOpen(!!ls.get('spl-edit-open'));
 $('#list').addEventListener('focusin', e => { const r = e.target.closest('.cue'); if (r) focusIdx = state.cues.findIndex(x => x.id == r.dataset.id); });
 $('#list').addEventListener('input', e => {
   const inp = e.target.closest('input'); if (!inp) return;
@@ -968,7 +957,7 @@ $('#list').addEventListener('input', e => {
 $('#list').addEventListener('click', e => {
   const row = e.target.closest('.cue'); if (!row) return;
   const id = +row.dataset.id;
-  if (e.target.classList.contains('x')) { state.cues = state.cues.filter(c => c.id !== id); save(); render(); return; }
+  if (e.target.classList.contains('x')) { state.cues = state.cues.filter(c => c.id !== id); if (selId === id) selId = null; save(); render(); return; }
   const tb = e.target.closest('.tim button');
   if (tb) { adjustTiming(id, tb.dataset.a, e.shiftKey); return; }
   if (e.target.closest('.tim')) return;
