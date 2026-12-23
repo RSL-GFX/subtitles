@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797724500">
+<meta name="spl-build" content="1797724600">
 <link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -304,8 +304,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797724500';
-import * as V from './js/captions.js?v=1797724500';
+import * as C from './js/core.js?v=1797724600';
+import * as V from './js/captions.js?v=1797724600';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -734,9 +734,6 @@ const fmtS = s => { s = Math.max(0, s); return Math.floor(s / 60) + ':' + (s % 6
 function timBar(c, t) {
   const st = t.start, en = t.showEnd ?? t.end;
   return `<div class="tim">
-    <div class="grp"><span>Move</span><button data-a="m-" title="Move earlier">◀</button><button data-a="m+" title="Move later">▶</button></div>
-    <button data-a="sp" title="Start this line where the video is now">Start here</button>
-    <button data-a="ep" title="End this line where the video is now">End here</button>
     <button data-a="play">▶ Play line</button>
     ${c.mStart != null ? '<span class="man">timed by hand</span><button data-a="auto" title="Go back to automatic timing">Auto</button>' : ''}
   </div>`;

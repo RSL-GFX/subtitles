@@ -27,7 +27,7 @@ Chrome/Edge with WebGPU required (Safari reloads the tab from memory pressure; p
 8. Chat ("Fix it in chat"): plain-language corrections → JSON ops (replace/set/retranslate/shift/delete), with Undo. Name fixes saved to a hidden glossary.
 9c. Mini timeline under the video (`TL` in index.html): caption blocks over the sound wave (decoded from the file, peak per 10 ms), red playhead, drag block = move, drag edge = start/end (sets mStart/mEnd via `clampTiming`), click = jump, − / + zoom (whole video, 120/60/30/15/8 s; videos over 90 s open at 30 s and follow the playhead).
 9b. Timing per line: clicking a line in the manual list jumps the preview there and shows Move (±0.1 s, Shift ±0.5 s), Start here / End here (playhead), Play line and Auto. Hand timing is stored as `mStart`/`mEnd` (on-screen seconds) on the cue; `retime` keeps those exactly and fits automatic lines around them.
-9a. With a video/audio attached there is NO line list: the timeline is the list, and `#list` (right under the player) shows only the caption clicked on the timeline (text boxes + timing controls + delete). Without media (SRT only) `#list` shows every line.
+9a. With a video/audio attached there is NO line list: the timeline is the list, and `#list` (right under the player) shows only the caption clicked on the timeline (text boxes, Play line, Auto (when hand-timed) and delete; timing is changed only on the timeline). Without media (SRT only) `#list` shows every line.
 9. (older) Manual editing list is behind the "✎ Edit lines manually" toggle (closed by default).
 
 Tabs: **Short video** (first, default: captions on video) and **Long video** (audio → AR/EN SRT + TXT).
