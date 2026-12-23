@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797723700">
+<meta name="spl-build" content="1797723800">
 <link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -101,6 +101,14 @@ audio{width:100%}
 .cue input:focus{border-color:var(--line2);background:#000}
 .cue input.ar{direction:rtl;font-family:var(--ar);font-size:15px}
 .cue input.long{border-color:var(--orange)}
+.cue{cursor:pointer}.cue.sel{border-color:#fff}
+.cue .tim{display:none;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;padding:8px;border-top:1px solid var(--line);font-size:11px;color:var(--mut)}
+.cue.sel .tim{display:flex}
+.tim .grp{display:flex;align-items:center;gap:4px;background:#000;border:1px solid var(--line2);border-radius:999px;padding:2px 4px}
+.tim .grp>span{padding:0 4px;text-transform:uppercase;font-weight:700;letter-spacing:.03em;font-size:10px}
+.tim .grp b{color:#fff;font-variant-numeric:tabular-nums;font-weight:600;min-width:52px;text-align:center}
+.tim button{background:var(--deep);border:1px solid var(--line2);color:#fff;border-radius:999px;min-width:26px;height:26px;padding:0 8px;cursor:pointer;font:700 11px/1 var(--sans)}
+.tim button:hover{border-color:#fff}.tim .man{color:var(--gold);font-weight:700}
 .cue .x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:16px;padding-top:4px}.cue .x:hover{color:var(--red)}
 .empty{color:var(--mut);text-align:center;padding:30px}
 .note{background:rgba(219,165,31,.08);border:1px solid rgba(219,165,31,.35);color:#f3d68a;border-radius:12px;padding:10px 12px;font-size:12px;margin-top:12px}
@@ -278,7 +286,7 @@ Benzema = بنزيمة</textarea>
       </div>
       <div id="editBox" hidden>
         <div id="list"></div>
-        <p class="hint">Click a time to play that line. Orange = longer than the line limit. Saved automatically.</p>
+        <p class="hint">Click a line to jump the video there and change its timing: Start and End move by 0.1 s (hold Shift for 0.5 s), Move shifts the whole line, and Start here / End here use the point the video is paused at. Click a time to play that line. Orange = longer than the line limit. Saved automatically.</p>
       </div>
     </div>
       <div class="panel" id="chat"><h3>Fix it in chat</h3>
@@ -291,8 +299,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797723700';
-import * as V from './js/captions.js?v=1797723700';
+import * as C from './js/core.js?v=1797723800';
+import * as V from './js/captions.js?v=1797723800';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -698,16 +706,74 @@ function render() {
   const T = Object.fromEntries(timed.map(c => [c.id, c]));
   list.innerHTML = state.cues.map((c, i) => {
     const t = T[c.id] || c;
-    return `<div class="cue" data-id="${c.id}">
+    return `<div class="cue${c.id === selId ? ' sel' : ''}" data-id="${c.id}">
       <div class="n">${i + 1}</div>
       <div class="t" title="Play this line">${C.tc(t.start, '.').slice(3, 11)}<br>${C.tc(t.showEnd ?? t.end, '.').slice(3, 11)}</div>
       <div class="body"><div class="src" title="${esc(c.src)}">${esc(c.src)}</div><div class="pair">
       <input class="en${c.en.length > max ? ' long' : ''}" data-k="en" value="${esc(c.en)}" placeholder="English">
       <input class="ar${c.ar.length > max ? ' long' : ''}" data-k="ar" value="${esc(c.ar)}" placeholder="العربية">
-      </div></div>
+      </div>${timBar(c, t)}</div>
       <button class="x" title="Delete line">×</button>
     </div>`;
   }).join('');
+}
+// ---------- timing of one line (shown on the selected line) ----------
+let selId = null;
+const fmtS = s => { s = Math.max(0, s); return Math.floor(s / 60) + ':' + (s % 60).toFixed(2).padStart(5, '0'); };
+function timBar(c, t) {
+  const st = t.start, en = t.showEnd ?? t.end;
+  return `<div class="tim">
+    <div class="grp"><span>Start</span><button data-a="s-" title="Earlier">−</button><b>${fmtS(st)}</b><button data-a="s+" title="Later">+</button></div>
+    <div class="grp"><span>End</span><button data-a="e-" title="Shorter">−</button><b>${fmtS(en)}</b><button data-a="e+" title="Longer">+</button></div>
+    <div class="grp"><span>Move</span><button data-a="m-" title="Move earlier">◀</button><button data-a="m+" title="Move later">▶</button></div>
+    <button data-a="sp" title="Start this line where the video is now">Start here</button>
+    <button data-a="ep" title="End this line where the video is now">End here</button>
+    <button data-a="play">▶ Play line</button>
+    ${c.mStart != null ? '<span class="man">timed by hand</span><button data-a="auto" title="Go back to automatic timing">Auto</button>' : ''}
+  </div>`;
+}
+function selectLine(id, seek = true) {
+  selId = id;
+  document.querySelectorAll('.cue.sel').forEach(e => e.classList.toggle('sel', +e.dataset.id === id));
+  const row = document.querySelector(`.cue[data-id="${id}"]`); if (row) row.classList.add('sel');
+  const t = timed.find(x => x.id === id);
+  if (seek && t && mediaEl) { mediaEl.pause(); mediaEl.currentTime = t.start + 0.01; }
+}
+let playStop = null;
+function playLine(t) {
+  if (!mediaEl) return;
+  const stopAt = (t.showEnd ?? t.end) + 0.15;
+  mediaEl.currentTime = Math.max(0, t.start - 0.3); mediaEl.play();
+  if (playStop) mediaEl.removeEventListener('timeupdate', playStop);
+  playStop = () => { if (mediaEl.currentTime >= stopAt) { mediaEl.pause(); mediaEl.removeEventListener('timeupdate', playStop); playStop = null; } };
+  mediaEl.addEventListener('timeupdate', playStop);
+}
+function adjustTiming(id, a, big) {
+  const i = state.cues.findIndex(x => x.id === id), c = state.cues[i], t = timed.find(x => x.id === id);
+  if (!c || !t) return;
+  if (a === 'play') { playLine(t); return; }
+  if (a === 'auto') { delete c.mStart; delete c.mEnd; }
+  else {
+    if (c.mStart == null) { c.mStart = t.start; c.mEnd = t.showEnd ?? t.end; }
+    const d = big ? 0.5 : 0.1, now = mediaEl ? mediaEl.currentTime : null, dur = mediaEl && isFinite(mediaEl.duration) ? mediaEl.duration : Infinity;
+    let s0 = c.mStart, e0 = c.mEnd;
+    if (a === 's-') s0 -= d; else if (a === 's+') s0 += d;
+    else if (a === 'e-') e0 -= d; else if (a === 'e+') e0 += d;
+    else if (a === 'm-') { s0 -= d; e0 -= d; } else if (a === 'm+') { s0 += d; e0 += d; }
+    else if (a === 'sp' && now != null) s0 = now;
+    else if (a === 'ep' && now != null) e0 = now;
+    // keep the lines in order: not before the previous line starts, not past a hand-timed next line
+    const prev = i > 0 ? timed.find(x => x.id === state.cues[i - 1].id) : null, nx = state.cues[i + 1];
+    const lo = prev ? prev.start + 0.2 : 0, hi = Math.min(dur, nx && nx.mStart != null ? nx.mStart - 0.04 : Infinity);
+    const len = e0 - s0;
+    if (s0 < lo) { s0 = lo; if (a[0] === 'm') e0 = s0 + len; }
+    if (e0 > hi) { e0 = hi; if (a[0] === 'm') s0 = Math.max(lo, e0 - len); }
+    if (e0 < s0 + 0.2) { if (a[0] === 's' || a === 'sp') s0 = e0 - 0.2; else e0 = s0 + 0.2; }
+    c.mStart = Math.max(0, s0); c.mEnd = e0;
+  }
+  save(); render();
+  const nt = timed.find(x => x.id === id);
+  if (mediaEl && nt) { mediaEl.pause(); mediaEl.currentTime = a[0] === 'e' ? Math.max(nt.start, nt.showEnd - 0.05) : nt.start + 0.01; }
 }
 function setEditOpen(open) { $('#editBox').hidden = !open; $('#editSwitch').checked = open; ls.set('spl-edit-open', open ? '1' : ''); }
 $('#editSwitch').onchange = e => setEditOpen(e.target.checked);
@@ -723,7 +789,12 @@ $('#list').addEventListener('click', e => {
   const row = e.target.closest('.cue'); if (!row) return;
   const id = +row.dataset.id;
   if (e.target.classList.contains('x')) { state.cues = state.cues.filter(c => c.id !== id); save(); render(); return; }
-  if (e.target.classList.contains('t') && mediaEl) { const c = timed.find(x => x.id === id) || state.cues.find(x => x.id === id); mediaEl.currentTime = c.start; mediaEl.play(); }
+  const tb = e.target.closest('.tim button');
+  if (tb) { adjustTiming(id, tb.dataset.a, e.shiftKey); return; }
+  if (e.target.closest('.tim')) return;
+  if (e.target.classList.contains('t') && mediaEl) { selectLine(id, false); const c = timed.find(x => x.id === id) || state.cues.find(x => x.id === id); playLine(c); return; }
+  // clicking a line (or its text) jumps the preview to it and opens its timing controls
+  if (id !== selId || !e.target.closest('input')) selectLine(id);
 });
 // dropping media on the editor attaches it for preview
 $('#stage').addEventListener('dragover', e => e.preventDefault());

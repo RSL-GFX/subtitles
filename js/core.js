@@ -105,15 +105,26 @@ export function retime(cues, opt = {}) {
   const hold = opt.hold ?? 0.5, minDur = opt.minDur ?? 1.2, closeGap = opt.closeGap ?? 0.8, lead = opt.lead ?? 0.05;
   const has = x => ['ar', 'en', 'text'].some(k => String(x[k] ?? '').trim());
   const c = cues.filter(x => has(x) || opt.keepEmpty).map(x => ({ ...x }));
-  for (const x of c) x.start = Math.max(0, x.start - lead);
+  // lines timed by hand (mStart/mEnd = on-screen times) keep exactly those times; automatic lines fit around them
+  const man = x => x.mStart != null && x.mEnd != null;
+  for (const x of c) {
+    if (man(x)) { x.start = x.mStart; x.end = Math.max(x.mStart + 0.3, Math.min(x.mEnd, x.mEnd - Math.min(hold, (x.mEnd - x.mStart) / 3))); }
+    else x.start = Math.max(0, x.start - lead);
+  }
   for (let i = 0; i < c.length; i++) {
-    const next = i + 1 < c.length ? c[i + 1].start : Infinity;
-    let end = Math.max(c[i].end + hold, c[i].start + minDur);
-    if (next - end < closeGap) end = next - 0.04;
-    end = Math.min(end, next - 0.04, c[i].start + 8);
-    if (end < c[i].start + 0.4) end = c[i].start + 0.4;
+    const nx = c[i + 1], next = nx ? nx.start : Infinity;
+    let end;
+    if (man(c[i])) {
+      end = c[i].mEnd;
+      if (nx && man(nx) && end > next - 0.04) end = Math.max(c[i].start + 0.2, next - 0.04);
+    } else {
+      end = Math.max(c[i].end + hold, c[i].start + minDur);
+      if (next - end < closeGap) end = next - 0.04;
+      end = Math.min(end, next - 0.04, c[i].start + 8);
+      if (end < c[i].start + 0.4) end = nx && man(nx) ? Math.max(c[i].start + 0.1, next - 0.04) : c[i].start + 0.4;
+    }
     c[i].showEnd = end;
-    if (i + 1 < c.length && c[i + 1].start < end + 0.04) c[i + 1].start = end + 0.04;
+    if (nx && !man(nx) && nx.start < end + 0.04) nx.start = end + 0.04;
   }
   return c;
 }
@@ -291,7 +302,7 @@ export function applyOps(cues, ops) {
       if (typeof op.ar === 'string' && op.ar !== c.ar) { c.ar = oneLine(op.ar); changed++; }
       if (typeof op.en === 'string' && op.en !== c.en) { c.en = oneLine(op.en); changed++; }
     } else if (op.type === 'shift' && isFinite(op.seconds)) {
-      for (const c of cues) { c.start = Math.max(0, c.start + +op.seconds); c.end = Math.max(c.start + 0.2, c.end + +op.seconds); }
+      for (const c of cues) { c.start = Math.max(0, c.start + +op.seconds); c.end = Math.max(c.start + 0.2, c.end + +op.seconds); if (c.mStart != null) { c.mStart = Math.max(0, c.mStart + +op.seconds); c.mEnd = Math.max(c.mStart + 0.2, c.mEnd + +op.seconds); } }
       changed += cues.length;
     } else if (op.type === 'delete' && Array.isArray(op.lines)) {
       const del = new Set(op.lines.map(n => n - 1));
