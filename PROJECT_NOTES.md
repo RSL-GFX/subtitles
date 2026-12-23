@@ -25,7 +25,7 @@ Chrome/Edge with WebGPU required (Safari reloads the tab from memory pressure; p
 6. Caption language is automatic: Arabic speech → English captions; otherwise Arabic captions.
 7. Burn-in export with mediabunny (`js/captions.js`, vendored): **house style = Lama Sans Medium, white, on a 70% black rounded box, always one line** (shrinks to fit). Per-format defaults: 9:16 size 4.6% of width at 72% height; 4:5 4.4% at 79%; 16:9 1.75% at 88%. Users can only change language, size and position (+ reset). No final full stop.
 8. Chat ("Fix it in chat"): plain-language corrections → JSON ops (replace/set/retranslate/shift/delete), with Undo. Name fixes saved to a hidden glossary.
-9b. Timing per line: clicking a line in the manual list plays it in the preview (and replays after each timing change) and shows Move (±0.1 s, Shift ±0.5 s), Start here / End here (playhead) and Auto. Hand timing is stored as `mStart`/`mEnd` (on-screen seconds) on the cue; `retime` keeps those exactly and fits automatic lines around them.
+9b. Timing per line: clicking a line in the manual list jumps the preview there and shows Move (±0.1 s, Shift ±0.5 s), Start here / End here (playhead), Play line and Auto. Hand timing is stored as `mStart`/`mEnd` (on-screen seconds) on the cue; `retime` keeps those exactly and fits automatic lines around them.
 9. Manual editing list is behind the "✎ Edit lines manually" toggle (closed by default).
 
 Tabs: **Short video** (first, default: captions on video) and **Long video** (audio → AR/EN SRT + TXT).
