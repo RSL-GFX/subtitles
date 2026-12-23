@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797723800">
+<meta name="spl-build" content="1797723900">
 <link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -286,7 +286,7 @@ Benzema = بنزيمة</textarea>
       </div>
       <div id="editBox" hidden>
         <div id="list"></div>
-        <p class="hint">Click a line to jump the video there and change its timing: Start and End move by 0.1 s (hold Shift for 0.5 s), Move shifts the whole line, and Start here / End here use the point the video is paused at. Click a time to play that line. Orange = longer than the line limit. Saved automatically.</p>
+        <p class="hint">Click a line to jump the video there and change its timing: Move shifts the whole line by 0.1 s (hold Shift for 0.5 s), and Start here / End here use the point the video is paused at. Click a time to play that line. Orange = longer than the line limit. Saved automatically.</p>
       </div>
     </div>
       <div class="panel" id="chat"><h3>Fix it in chat</h3>
@@ -299,8 +299,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797723800';
-import * as V from './js/captions.js?v=1797723800';
+import * as C from './js/core.js?v=1797723900';
+import * as V from './js/captions.js?v=1797723900';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -723,8 +723,6 @@ const fmtS = s => { s = Math.max(0, s); return Math.floor(s / 60) + ':' + (s % 6
 function timBar(c, t) {
   const st = t.start, en = t.showEnd ?? t.end;
   return `<div class="tim">
-    <div class="grp"><span>Start</span><button data-a="s-" title="Earlier">−</button><b>${fmtS(st)}</b><button data-a="s+" title="Later">+</button></div>
-    <div class="grp"><span>End</span><button data-a="e-" title="Shorter">−</button><b>${fmtS(en)}</b><button data-a="e+" title="Longer">+</button></div>
     <div class="grp"><span>Move</span><button data-a="m-" title="Move earlier">◀</button><button data-a="m+" title="Move later">▶</button></div>
     <button data-a="sp" title="Start this line where the video is now">Start here</button>
     <button data-a="ep" title="End this line where the video is now">End here</button>
