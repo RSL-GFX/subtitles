@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797724100">
+<meta name="spl-build" content="1797724200">
 <link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -109,6 +109,9 @@ audio{width:100%}
 .tim .grp b{color:#fff;font-variant-numeric:tabular-nums;font-weight:600;min-width:52px;text-align:center}
 .tim button{background:var(--deep);border:1px solid var(--line2);color:#fff;border-radius:999px;min-width:26px;height:26px;padding:0 8px;cursor:pointer;font:700 11px/1 var(--sans)}
 .tim button:hover{border-color:#fff}.tim .man{color:var(--gold);font-weight:700}
+#tl{padding:8px 10px 6px}#tlc{display:block;width:100%;height:84px;border-radius:10px;background:#050505;border:1px solid var(--line);touch-action:none;cursor:pointer}
+.tlbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}.tlbar .hint{margin:0;font-size:11px}
+.tlz{display:flex;gap:4px}.tlz button{background:var(--deep);border:1px solid var(--line2);color:#fff;border-radius:999px;width:26px;height:26px;cursor:pointer;font:700 13px/1 var(--sans)}.tlz button:hover{border-color:#fff}
 .cue .x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:16px;padding-top:4px}.cue .x:hover{color:var(--red)}
 .empty{color:var(--mut);text-align:center;padding:30px}
 .note{background:rgba(219,165,31,.08);border:1px solid rgba(219,165,31,.35);color:#f3d68a;border-radius:12px;padding:10px 12px;font-size:12px;margin-top:12px}
@@ -266,6 +269,11 @@ Benzema = بنزيمة</textarea>
       <h3 id="edTitle">Captions</h3>
       <div class="player">
         <div class="stage" id="stage"><div class="caps"><div class="ar" id="capAr"></div><div class="en" id="capEn"></div></div></div>
+        <div id="tl" hidden>
+          <canvas id="tlc"></canvas>
+          <div class="tlbar"><span class="hint">Drag a caption to move it · drag its edges to change where it starts and ends · click to jump</span>
+            <span class="tlz"><button type="button" data-z="-1" title="Zoom out">−</button><button type="button" data-z="1" title="Zoom in">+</button></span></div>
+        </div>
       </div>
       <div class="dl">
         <button class="btn big pri short-only" id="vidDl" type="button">⬇ Download video</button>
@@ -299,8 +307,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797724100';
-import * as V from './js/captions.js?v=1797724100';
+import * as C from './js/core.js?v=1797724200';
+import * as V from './js/captions.js?v=1797724200';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -643,7 +651,7 @@ function setMedia(file) {
   if (mediaURL) URL.revokeObjectURL(mediaURL);
   mediaURL = file ? URL.createObjectURL(file) : null;
   const st = $('#stage'); st.querySelectorAll('video,audio,.vwrap').forEach(e => e.remove());
-  if (!file) { mediaEl = null; st.classList.add('audio'); return; }
+  if (!file) { mediaEl = null; st.classList.add('audio'); TL.attach(null); return; }
   const isV = state.kind === 'video';
   mediaEl = document.createElement(isV ? 'video' : 'audio');
   mediaEl.src = mediaURL; mediaEl.controls = true; mediaEl.preload = 'metadata'; mediaEl.playsInline = true;
@@ -658,6 +666,8 @@ function setMedia(file) {
     mediaEl.addEventListener('seeked', drawPreview);
   } else { mediaEl.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;width:calc(100% - 24px)'; st.append(mediaEl); }
   mediaEl.addEventListener('timeupdate', tick);
+  for (const ev of ['play', 'seeked', 'pause']) mediaEl.addEventListener(ev, () => TL.draw());
+  TL.attach(file);
 }
 function drawPreview() {
   const cv = $('#prev'); if (!cv || !mediaEl || !cv.width) return;
@@ -667,7 +677,7 @@ function drawPreview() {
   if (c) V.drawCaption(ctx, cv.width, cv.height, c[style.lang], style);
 }
 let timed = [];
-function retimed() { timed = C.retime(state.cues, { hold: opt().hold }); drawPreview(); return timed; }
+function retimed() { timed = C.retime(state.cues, { hold: opt().hold }); drawPreview(); TL.draw(); return timed; }
 function tick() {
   if (!mediaEl) return;
   const t = mediaEl.currentTime, mode = $('#show .on').dataset.v;
@@ -736,6 +746,7 @@ function selectLine(id, seek = true) {
   const row = document.querySelector(`.cue[data-id="${id}"]`); if (row) row.classList.add('sel');
   const t = timed.find(x => x.id === id);
   if (seek && t && mediaEl) { mediaEl.pause(); mediaEl.currentTime = t.start + 0.01; }
+  TL.reveal(t); TL.draw();
 }
 let playStop = null;
 function playLine(t) {
@@ -745,6 +756,17 @@ function playLine(t) {
   if (playStop) mediaEl.removeEventListener('timeupdate', playStop);
   playStop = () => { if (mediaEl.currentTime >= stopAt) { mediaEl.pause(); mediaEl.removeEventListener('timeupdate', playStop); playStop = null; } };
   mediaEl.addEventListener('timeupdate', playStop);
+}
+// keep the lines in order: not before the previous line starts, not past a hand-timed next line, at least 0.2 s long
+function clampTiming(i, s0, e0, kind) {
+  const dur = mediaEl && isFinite(mediaEl.duration) ? mediaEl.duration : Infinity;
+  const prev = i > 0 ? timed.find(x => x.id === state.cues[i - 1].id) : null, nx = state.cues[i + 1];
+  const lo = prev ? prev.start + 0.2 : 0, hi = Math.min(dur, nx && nx.mStart != null ? nx.mStart - 0.04 : Infinity);
+  const len = e0 - s0;
+  if (s0 < lo) { s0 = lo; if (kind === 'm') e0 = s0 + len; }
+  if (e0 > hi) { e0 = hi; if (kind === 'm') s0 = Math.max(lo, e0 - len); }
+  if (e0 < s0 + 0.2) { if (kind === 's') s0 = e0 - 0.2; else e0 = s0 + 0.2; }
+  return [Math.max(0, s0), e0];
 }
 function adjustTiming(id, a, big) {
   const i = state.cues.findIndex(x => x.id === id), c = state.cues[i], t = timed.find(x => x.id === id);
@@ -760,19 +782,160 @@ function adjustTiming(id, a, big) {
     else if (a === 'm-') { s0 -= d; e0 -= d; } else if (a === 'm+') { s0 += d; e0 += d; }
     else if (a === 'sp' && now != null) s0 = now;
     else if (a === 'ep' && now != null) e0 = now;
-    // keep the lines in order: not before the previous line starts, not past a hand-timed next line
-    const prev = i > 0 ? timed.find(x => x.id === state.cues[i - 1].id) : null, nx = state.cues[i + 1];
-    const lo = prev ? prev.start + 0.2 : 0, hi = Math.min(dur, nx && nx.mStart != null ? nx.mStart - 0.04 : Infinity);
-    const len = e0 - s0;
-    if (s0 < lo) { s0 = lo; if (a[0] === 'm') e0 = s0 + len; }
-    if (e0 > hi) { e0 = hi; if (a[0] === 'm') s0 = Math.max(lo, e0 - len); }
-    if (e0 < s0 + 0.2) { if (a[0] === 's' || a === 'sp') s0 = e0 - 0.2; else e0 = s0 + 0.2; }
-    c.mStart = Math.max(0, s0); c.mEnd = e0;
+    [c.mStart, c.mEnd] = clampTiming(i, s0, e0, a === 'sp' ? 's' : a === 'ep' ? 'e' : a[0]);
   }
   save(); render();
   const nt = timed.find(x => x.id === id);
   if (mediaEl && nt) { mediaEl.pause(); mediaEl.currentTime = a[0] === 'e' ? Math.max(nt.start, nt.showEnd - 0.05) : nt.start + 0.01; }
 }
+// ---------- mini timeline under the video ----------
+// Caption blocks over the sound wave. Drag a block to move it, drag an edge to change its start or end,
+// click anywhere to jump there. Dragged lines become hand-timed (mStart/mEnd), the same as the buttons.
+const TL = (() => {
+  const box = $('#tl'), cv = $('#tlc'), ZOOMS = [0, 120, 60, 30, 15, 8]; // 0 = whole video
+  let peaks = null, pps = 100, z = 0, v0 = 0, drag = null, raf = 0, token = 0;
+  const dur = () => mediaEl && isFinite(mediaEl.duration) ? mediaEl.duration : (timed.length ? timed[timed.length - 1].showEnd + 1 : 10);
+  const span = () => { const d = dur(), w = ZOOMS[z]; return w && w < d ? w : d; };
+  const W = () => cv.clientWidth || 1;
+  const x2t = x => v0 + x / W() * span(), t2x = t => (t - v0) / span() * W();
+  const clampV = () => { v0 = Math.max(0, Math.min(v0, dur() - span())); };
+  function attach(file) {
+    peaks = null; token++;
+    box.hidden = !file || !mediaEl;
+    if (!file) return;
+    z = 0; v0 = 0;
+    if (mediaEl) mediaEl.addEventListener('loadedmetadata', () => { z = dur() > 90 ? 3 : 0; draw(); });
+    const my = token;
+    // sound wave: loudest sample in every 10 ms
+    decode(file).then(a => {
+      if (my !== token) return;
+      const step = 160, p = new Float32Array(Math.ceil(a.length / step));
+      for (let i = 0, k = 0; i < a.length; i += step, k++) { let m = 0; for (let j = i; j < i + step && j < a.length; j++) { const v = Math.abs(a[j]); if (v > m) m = v; } p[k] = m; }
+      let mx = 0; for (const v of p) if (v > mx) mx = v; if (mx > 0) for (let i = 0; i < p.length; i++) p[i] /= mx;
+      peaks = p; draw();
+    }).catch(e => console.warn('no sound wave', e));
+    draw();
+  }
+  function follow() {
+    if (!mediaEl || !ZOOMS[z]) return;
+    const t = mediaEl.currentTime, sp = span();
+    if (t < v0 || t > v0 + sp * 0.92) { v0 = t - sp * 0.1; clampV(); }
+  }
+  function reveal(t) { if (!t || !ZOOMS[z]) return; const sp = span(); if (t.start < v0 || t.showEnd > v0 + sp) { v0 = t.start - sp * 0.2; clampV(); } }
+  function draw() {
+    if (box.hidden) return;
+    const dpr = devicePixelRatio || 1, w = W(), h = cv.clientHeight || 84;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    if (!drag || drag.kind === 'seek') follow();
+    const sp = span(), top = 18, bh = h - top - 6;
+    // ruler
+    const stepT = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(s => s / sp * w >= 56) || 600;
+    g.font = '10px system-ui, sans-serif'; g.fillStyle = '#7a7a7a'; g.strokeStyle = '#262626'; g.lineWidth = 1;
+    for (let t = Math.ceil(v0 / stepT) * stepT; t <= v0 + sp; t += stepT) {
+      const x = Math.round(t2x(t)) + 0.5; g.beginPath(); g.moveTo(x, top - 4); g.lineTo(x, h); g.stroke();
+      g.fillText(fmtT(t) + (stepT < 1 && t % 1 ? '.5' : ''), x + 3, 11);
+    }
+    // caption blocks
+    const lang = style.lang || 'ar';
+    for (const c of timed) {
+      const x1 = t2x(c.start), x2 = t2x(c.showEnd ?? c.end);
+      if (x2 < 0 || x1 > w) continue;
+      const sel = c.id === selId, man = c.mStart != null;
+      g.fillStyle = sel ? 'rgba(255,255,255,.22)' : 'rgba(219,165,31,.22)';
+      g.strokeStyle = sel ? '#fff' : man ? '#DBA51F' : 'rgba(219,165,31,.75)'; g.lineWidth = sel || man ? 2 : 1;
+      rr(g, x1 + 0.5, top + 2, Math.max(2, x2 - x1 - 1), bh - 4, 5); g.fill(); g.stroke();
+      if (x2 - x1 > 24) {
+        g.save(); g.beginPath(); g.rect(x1 + 6, top, x2 - x1 - 12, bh); g.clip();
+        g.fillStyle = '#fff'; g.font = '600 11px system-ui, sans-serif'; g.textBaseline = 'top';
+        const txt = C.oneLine(c[lang] || c.src || ''); g.direction = /[\u0600-\u06FF]/.test(txt) ? 'rtl' : 'ltr'; g.textAlign = 'left';
+        if (g.direction === 'rtl') { g.textAlign = 'right'; g.fillText(txt, x2 - 8, top + 7); } else g.fillText(txt, x1 + 8, top + 7);
+        g.restore();
+      }
+      if (sel) { g.fillStyle = '#fff'; for (const x of [x1 + 2, x2 - 5]) g.fillRect(x, top + bh / 2 - 9, 3, 18); }
+    }
+    // sound wave
+    if (peaks) {
+      g.fillStyle = 'rgba(255,255,255,.30)'; const mid = top + bh / 2;
+      for (let x = 0; x < w; x++) {
+        const a = Math.floor(x2t(x) * pps), b = Math.max(a + 1, Math.floor(x2t(x + 1) * pps));
+        let m = 0; for (let k = a; k < b && k < peaks.length; k++) if (peaks[k] > m) m = peaks[k];
+        const hh = Math.max(1, m * bh * 0.9); g.fillRect(x, mid - hh / 2, 1, hh);
+      }
+    }
+    // playhead
+    if (mediaEl) { const x = Math.round(t2x(mediaEl.currentTime)) + 0.5; g.strokeStyle = '#E52D2C'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    if (mediaEl && !mediaEl.paused) { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }
+  }
+  function rr(g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function hit(x) {
+    const edge = 7;
+    let best = null;
+    for (const c of timed) {
+      const x1 = t2x(c.start), x2 = t2x(c.showEnd ?? c.end);
+      if (x < x1 - edge || x > x2 + edge) continue;
+      const kind = Math.abs(x - x1) <= edge && x2 - x1 > 10 || x < x1 ? 's' : Math.abs(x - x2) <= edge || x > x2 ? 'e' : 'm';
+      if (!best || c.id === selId) best = { c, kind };
+    }
+    return best;
+  }
+  const px = e => e.clientX - cv.getBoundingClientRect().left;
+  cv.addEventListener('pointermove', e => {
+    if (drag) return move(e);
+    const h = hit(px(e)); cv.style.cursor = !h ? 'pointer' : h.kind === 'm' ? 'grab' : 'ew-resize';
+  });
+  cv.addEventListener('pointerdown', e => {
+    if (!mediaEl) return;
+    cv.setPointerCapture(e.pointerId);
+    const x = px(e), h = hit(x);
+    if (!h) { drag = { kind: 'seek', x0: x, v00: v0, moved: false }; return; }
+    const i = state.cues.findIndex(q => q.id === h.c.id); if (i < 0) return;
+    mediaEl.pause();
+    if (selId !== h.c.id) selectLine(h.c.id, false);
+    drag = { kind: h.kind, id: h.c.id, i, t0: x2t(x), s: h.c.start, e: h.c.showEnd ?? h.c.end, moved: false };
+    cv.style.cursor = h.kind === 'm' ? 'grabbing' : 'ew-resize';
+  });
+  let pend = 0;
+  function move(e) {
+    const x = px(e);
+    if (drag.kind === 'seek') {
+      if (Math.abs(x - drag.x0) > 4 && ZOOMS[z]) { drag.moved = true; v0 = drag.v00 - (x - drag.x0) / W() * span(); clampV(); draw(); }
+      return;
+    }
+    const d = x2t(x) - drag.t0; if (Math.abs(d) > 0.02) drag.moved = true;
+    if (!drag.moved) return;
+    let s0 = drag.s, e0 = drag.e;
+    if (drag.kind === 'm') { s0 += d; e0 += d; } else if (drag.kind === 's') s0 += d; else e0 += d;
+    s0 = Math.round(s0 * 100) / 100; e0 = Math.round(e0 * 100) / 100;
+    const c = state.cues[drag.i];
+    [c.mStart, c.mEnd] = clampTiming(drag.i, s0, e0, drag.kind);
+    retimed();
+    if (!pend) pend = requestAnimationFrame(() => { pend = 0; const t = timed.find(q => q.id === drag?.id); if (t && mediaEl) mediaEl.currentTime = drag.kind === 'e' ? Math.max(t.start, t.showEnd - 0.05) : t.start + 0.01; });
+  }
+  function up(e) {
+    if (!drag) return;
+    const d = drag; drag = null; cv.style.cursor = 'pointer';
+    if (d.kind === 'seek') { if (!d.moved && mediaEl) { mediaEl.currentTime = Math.max(0, Math.min(dur(), x2t(px(e)))); } draw(); return; }
+    if (d.moved) { save(); render(); }
+    else if (mediaEl) { const t = timed.find(q => q.id === d.id); if (t) mediaEl.currentTime = t.start + 0.01; }
+    draw();
+  }
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => {
+    if (!ZOOMS[z]) return;
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) { e.preventDefault(); v0 += (e.deltaX || e.deltaY) / W() * span(); clampV(); draw(); }
+  }, { passive: false });
+  box.querySelectorAll('[data-z]').forEach(b => b.onclick = () => {
+    const c = mediaEl ? mediaEl.currentTime : v0 + span() / 2;
+    // levels that would show more than the whole video count as "whole video"
+    const ok = ZOOMS.map((w, k) => k === 0 || w < dur());
+    let k = z + +b.dataset.z; while (k > 0 && k < ZOOMS.length && !ok[k]) k += +b.dataset.z;
+    z = Math.max(0, Math.min(ZOOMS.length - 1, k)); if (!ok[z]) z = 0;
+    v0 = c - span() / 2; clampV(); draw();
+  });
+  addEventListener('resize', () => draw());
+  return { attach, draw, reveal };
+})();
 function setEditOpen(open) { $('#editBox').hidden = !open; $('#editSwitch').checked = open; ls.set('spl-edit-open', open ? '1' : ''); }
 $('#editSwitch').onchange = e => setEditOpen(e.target.checked);
 setEditOpen(!!ls.get('spl-edit-open'));
