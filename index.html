@@ -6,7 +6,7 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797724700">
+<meta name="spl-build" content="1797724800">
 <link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -304,8 +304,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797724700';
-import * as V from './js/captions.js?v=1797724700';
+import * as C from './js/core.js?v=1797724800';
+import * as V from './js/captions.js?v=1797724800';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -381,7 +381,6 @@ const opt = () => ({ maxChars: mode === 'short' ? (+$('#maxs').value || 28) : (+
     }
     el.querySelector('span').textContent = 'GPU ready' + (a.info && a.info.vendor ? ' · ' + a.info.vendor : '');
     el.className = 'gpu ok';
-    if (!safari) warmUp();
   } catch (e) {
     el.className = 'gpu err'; el.querySelector('span').textContent = 'No WebGPU';
     $('#warn').innerHTML = `<div class="note err">This browser can't use the graphics card (WebGPU). Open the site in Google Chrome on a laptop or desktop, and keep Chrome and (on Windows) the graphics drivers up to date. You can still open and edit SRT files.</div>`;
@@ -444,17 +443,18 @@ async function run(file) {
   if (!gpuInfo.ok) { alert('WebGPU is not available in this browser. Use Chrome or Edge on a computer.'); return; }
   cancelled = false; currentFile = file; DR.cur = null;
   state = { mode, name: file.name.replace(/\.[^.]+$/, ''), cues: [], kind: file.type.startsWith('video') || /\.(mp4|mov|mkv|webm)$/i.test(file.name) ? 'video' : 'audio' };
-  setMedia(file);
+  setMedia(file, { wave: false });
   view('prog'); $('#progTitle').textContent = state.name;
   document.querySelectorAll('.step').forEach(s => step(s.dataset.s, '', '')); bar(0); live('');
   try {
     step('decode', 'on');
     const audio = await decode(file);
     step('decode', 'done', fmtT(audio.length / 16000));
+    TL.wave(audio); // before the audio is handed to the workers
     const vadP = detectSpeech(audio.slice()); // runs on the CPU while the speech model uses the GPU
-    const engP = preloadEngine(); // the translator loads at the same time as the speech model works
     const words = await transcribe(audio);
-    if (!(await waitEngineQuietly(engP)) && asrWorker) { asrWorker.terminate(); asrWorker = null; } // tight on memory: free the speech model first
+    // one AI model on the graphics card at a time: laptops with shared memory crash or fail when both are loaded
+    if (asrWorker) { asrWorker.terminate(); asrWorker = null; }
     try { localStorage.setItem('spl-debug-words', JSON.stringify(words)); } catch (e) {}
     if (cancelled) return;
     let cues = C.groupWords(C.cleanWords(words), mode === 'short' ? { maxSrcChars: 40, maxDur: 4, pause: 0.45 } : { maxSrcChars: Math.round(opt().maxChars * 1.1) });
@@ -590,8 +590,15 @@ async function translate(cues, only = null, note = '') {
   if (only) U = U.filter(u => u.cues.some(c => only.has(c.id)));
   step('mt', 'on', '0 / ' + cues.length); bar(0);
   const t0 = Date.now();
+  // small models sometimes answer under the other language's key: use those lines if they're in the right language
+  const pick = r => {
+    if (!r) return null;
+    const has = v => C.oneLine([].concat(v ?? '').join(' '));
+    if (has(r[T])) return r[T];
+    const alt = has(r[O]); return alt && C.mostlyArabic(alt) === (T === 'ar') ? r[O] : null;
+  };
   const apply = (u, r) => {
-    const t = C.fitLines(r[T], u.n);
+    const t = C.fitLines(pick(r), u.n);
     u.cues.forEach((c, j) => { c[T] = t[j] || ''; });
   };
   let i = 0;
@@ -605,7 +612,7 @@ async function translate(cues, only = null, note = '') {
     const map = C.parseReply(await ask(eng, P.sys, P.user));
     for (const u of batch) {
       let r = map.get(u.i);
-      if (!r) { const Q = C.buildPrompt([u], ctx, o); r = C.parseReply(await ask(eng, Q.sys, Q.user)).get(u.i); }
+      if (!pick(r)) { const Q = C.buildPrompt([u], ctx, o); r = C.parseReply(await ask(eng, Q.sys, Q.user)).get(u.i) || r; }
       if (r) apply(u, r);
     }
     // shorten any line over the limit (whole sentence re-done so it still reads naturally)
@@ -644,7 +651,7 @@ async function importSRT(file) {
 }
 
 // ---------- editor ----------
-function setMedia(file) {
+function setMedia(file, o = {}) {
   if (mediaURL) URL.revokeObjectURL(mediaURL);
   mediaURL = file ? URL.createObjectURL(file) : null;
   const st = $('#stage'); st.querySelectorAll('video,audio,.vwrap').forEach(e => e.remove());
@@ -664,7 +671,7 @@ function setMedia(file) {
   } else { mediaEl.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;width:calc(100% - 24px)'; st.append(mediaEl); }
   mediaEl.addEventListener('timeupdate', tick);
   for (const ev of ['play', 'seeked', 'pause']) mediaEl.addEventListener(ev, () => TL.draw());
-  TL.attach(file);
+  TL.attach(file, o.wave !== false);
   if (state.cues && state.cues.length) render();
 }
 function drawPreview() {
@@ -802,21 +809,23 @@ const TL = (() => {
   const W = () => cv.clientWidth || 1;
   const x2t = x => v0 + x / W() * span(), t2x = t => (t - v0) / span() * W();
   const clampV = () => { v0 = Math.max(0, Math.min(v0, dur() - span())); };
-  function attach(file) {
+  // sound wave: loudest sample in every 10 ms of 16 kHz audio
+  function wave(a) {
+    const step = 160, p = new Float32Array(Math.ceil(a.length / step));
+    for (let i = 0, k = 0; i < a.length; i += step, k++) { let m = 0; for (let j = i; j < i + step && j < a.length; j++) { const v = Math.abs(a[j]); if (v > m) m = v; } p[k] = m; }
+    let mx = 0; for (const v of p) if (v > mx) mx = v; if (mx > 0) for (let i = 0; i < p.length; i++) p[i] /= mx;
+    peaks = p; draw();
+  }
+  function attach(file, decodeWave = true) {
     peaks = null; token++;
     box.hidden = !file || !mediaEl;
     if (!file) return;
     z = 0; v0 = 0;
     if (mediaEl) mediaEl.addEventListener('loadedmetadata', () => { z = dur() > 90 ? 3 : 0; draw(); });
     const my = token;
-    // sound wave: loudest sample in every 10 ms
-    decode(file).then(a => {
-      if (my !== token) return;
-      const step = 160, p = new Float32Array(Math.ceil(a.length / step));
-      for (let i = 0, k = 0; i < a.length; i += step, k++) { let m = 0; for (let j = i; j < i + step && j < a.length; j++) { const v = Math.abs(a[j]); if (v > m) m = v; } p[k] = m; }
-      let mx = 0; for (const v of p) if (v > mx) mx = v; if (mx > 0) for (let i = 0; i < p.length; i++) p[i] /= mx;
-      peaks = p; draw();
-    }).catch(e => console.warn('no sound wave', e));
+    // when a file is opened for editing only (draft, dropped on the editor); the captioning run passes its own audio
+    // instead, so a big file is never decoded twice at once. Very large files get no wave rather than risk the tab.
+    if (decodeWave && file.size < 400 * 1048576) decode(file).then(a => { if (my === token) wave(a); }).catch(e => console.warn('no sound wave', e));
     draw();
   }
   function follow() {
@@ -937,7 +946,7 @@ const TL = (() => {
     v0 = c - span() / 2; clampV(); draw();
   });
   addEventListener('resize', () => draw());
-  return { attach, draw, reveal };
+  return { attach, draw, reveal, wave };
 })();
 // Space plays / pauses the video anywhere on the page, except while typing in a text box.
 addEventListener('keydown', e => {
