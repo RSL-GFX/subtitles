@@ -6,7 +6,8 @@
 <title>Captions · SPL Studio</title>
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="spl-build" content="1797724800">
+<meta name="spl-cloud" content="">
+<meta name="spl-build" content="1797724900">
 <link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -225,7 +226,7 @@ Benzema = بنزيمة</textarea>
     </div>
     <div class="panel">
       <h3>How it works</h3>
-      <p class="hint" style="margin:0">Everything runs on this computer: nothing is uploaded. The first run downloads the AI models once (about 1.5 GB for speech, 3–6 GB for translation); after that they load from cache. Use Chrome or Edge on a computer with a decent graphics card.</p>
+      <p class="hint" style="margin:0" id="howText">Everything runs on this computer: nothing is uploaded. The first run downloads the AI models once (about 1.5 GB for speech, 3–6 GB for translation); after that they load from cache. Use Chrome or Edge on a computer with a decent graphics card.</p>
     </div>
   </aside>
 
@@ -304,8 +305,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797724800';
-import * as V from './js/captions.js?v=1797724800';
+import * as C from './js/core.js?v=1797724900';
+import * as V from './js/captions.js?v=1797724900';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -359,8 +360,22 @@ for (const id of ['lang', 'model', 'maxc', 'maxs', 'hold', 'gloss']) {
 }
 const opt = () => ({ maxChars: mode === 'short' ? (+$('#maxs').value || 28) : (+$('#maxc').value || 42), hold: +$('#hold').value, glossary: $('#gloss').value });
 
-// ---------- GPU check ----------
+// ---------- AI: cloud (default, trial from 27 Dec 2026) or this computer's graphics card ----------
+// Going back to the on-laptop workflow for one browser: localStorage spl-engine = 'local'.
+// For everyone: set CLOUD below to false (or restore the 'on-device' branch).
+// Until the relay address is filled in (meta spl-cloud), the site keeps working on the graphics card as before.
+const CLOUD_URL = (document.querySelector('meta[name="spl-cloud"]').content || ls.get('spl-cloud-url') || '').replace(/\/$/, '');
+const CLOUD = ls.get('spl-engine') !== 'local' && !!CLOUD_URL;
+if (CLOUD) {
+  gpuInfo = { ok: true, f16: false, cloud: true };
+  $('#gpu').className = 'gpu ok'; $('#gpu span').textContent = 'Cloud AI';
+  $('#model').style.display = 'none'; $('#model').previousElementSibling.style.display = 'none';
+  $('#howText').textContent = 'The video stays on this computer. Only its sound is sent to the cloud AI (Groq) to write and translate the captions; the video with captions is made here in the browser. Works in any up-to-date browser.';
+  document.querySelector('.step[data-s="asrload"] span').textContent = 'Preparing the sound';
+  document.querySelector('.step[data-s="mtload"] span').textContent = 'Connecting to the translator';
+}
 (async () => {
+  if (CLOUD) return;
   const el = $('#gpu');
   try {
     const a = navigator.gpu && await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
@@ -441,6 +456,7 @@ async function decode(file) {
 // ---------- main pipeline ----------
 async function run(file) {
   if (!gpuInfo.ok) { alert('WebGPU is not available in this browser. Use Chrome or Edge on a computer.'); return; }
+  if (CLOUD && !CLOUD_URL) { alert('The cloud AI isn\'t connected yet.'); return; }
   cancelled = false; currentFile = file; DR.cur = null;
   state = { mode, name: file.name.replace(/\.[^.]+$/, ''), cues: [], kind: file.type.startsWith('video') || /\.(mp4|mov|mkv|webm)$/i.test(file.name) ? 'video' : 'audio' };
   setMedia(file, { wave: false });
@@ -452,7 +468,7 @@ async function run(file) {
     step('decode', 'done', fmtT(audio.length / 16000));
     TL.wave(audio); // before the audio is handed to the workers
     const vadP = detectSpeech(audio.slice()); // runs on the CPU while the speech model uses the GPU
-    const words = await transcribe(audio);
+    const words = CLOUD ? await cloudTranscribe(audio) : await transcribe(audio);
     // one AI model on the graphics card at a time: laptops with shared memory crash or fail when both are loaded
     if (asrWorker) { asrWorker.terminate(); asrWorker = null; }
     try { localStorage.setItem('spl-debug-words', JSON.stringify(words)); } catch (e) {}
@@ -524,6 +540,102 @@ function transcribe(audio) {
   });
 }
 
+// ---------- cloud AI (through the team's relay, which holds the Groq key) ----------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function retryAfter(h, msg) {
+  if (h && isFinite(+h)) return Math.max(1, +h);
+  const m = String(msg || '').match(/try again in\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:([\d.]+)s)?/i);
+  return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + Math.ceil(+m[3] || 0) || 20 : 20;
+}
+async function countdown(sec, what) {
+  for (let k = Math.ceil(sec); k > 0 && !cancelled; k--) { live(`${what}: waiting ${k}s for the free cloud limit…`); await sleep(1000); }
+}
+async function cloudFetch(path, init, what) {
+  if (!CLOUD_URL) throw new Error('The cloud AI isn\'t connected yet.');
+  for (let attempt = 0; ; attempt++) {
+    if (cancelled) throw new Error('Cancelled');
+    let r;
+    try { r = await fetch(CLOUD_URL + path, { ...init, headers: { ...(init.headers || {}), 'x-team': ls.get('rsl-pass') || '' } }); }
+    catch (e) { if (attempt < 3) { await sleep(2000 * (attempt + 1)); continue; } throw new Error('Could not reach the cloud AI. Check the internet connection and try again.'); }
+    if (r.ok) return r.json();
+    let msg = ''; try { msg = ((await r.json()).error || {}).message || ''; } catch (e) {}
+    if (r.status === 429) {
+      const wait = retryAfter(r.headers.get('retry-after'), msg);
+      if (wait <= 90 && attempt < 8) { await countdown(wait, what); continue; }
+      const e = new Error(`The free cloud limit is used up for now. Try again in about ${Math.max(1, Math.ceil(wait / 60))} minute(s).`); e.limit = true; throw e;
+    }
+    if (r.status >= 500 && attempt < 2) { await sleep(3000); continue; }
+    if (r.status === 413) throw new Error('This piece of audio is too big for the cloud AI.');
+    throw new Error(msg || 'Cloud AI error ' + r.status);
+  }
+}
+let chatModel = 'openai/gpt-oss-120b';
+async function cloudAsk(sys, user) {
+  const body = JSON.stringify({ model: chatModel, messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
+    temperature: 0.2, max_completion_tokens: 4000, reasoning_effort: 'low', include_reasoning: false, response_format: { type: 'json_object' } });
+  try {
+    const j = await cloudFetch('/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body }, 'Translating');
+    return (j.choices && j.choices[0] && j.choices[0].message.content) || '';
+  } catch (e) {
+    // the smaller model has its own daily allowance: use it when the big one is used up
+    if (e.limit && chatModel !== 'openai/gpt-oss-20b') { chatModel = 'openai/gpt-oss-20b'; return cloudAsk(sys, user); }
+    throw e;
+  }
+}
+const LANG_CODES = { english: 'en', arabic: 'ar', turkish: 'tr', portuguese: 'pt', spanish: 'es', french: 'fr', italian: 'it', german: 'de', dutch: 'nl', croatian: 'hr', serbian: 'sr', bosnian: 'bs', russian: 'ru', polish: 'pl', korean: 'ko', japanese: 'ja', chinese: 'zh', persian: 'fa', urdu: 'ur', hindi: 'hi', swahili: 'sw', greek: 'el', romanian: 'ro', hungarian: 'hu', swedish: 'sv', norwegian: 'no', danish: 'da', finnish: 'fi', indonesian: 'id', hebrew: 'he', albanian: 'sq', ukrainian: 'uk', czech: 'cs', slovak: 'sk', slovenian: 'sl', bulgarian: 'bg', georgian: 'ka', azerbaijani: 'az' };
+function wav16(x) {
+  const b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, x.length * 2, true);
+  for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 0x7fff, true);
+  return new Blob([b], { type: 'audio/wav' });
+}
+// Pieces of about WIN samples, each cut at the quietest 50 ms in its last 6 s.
+function quietCuts(a, SR, WIN) {
+  const cuts = [0], hop = Math.floor(SR * 0.05);
+  let pos = 0;
+  while (pos + WIN < a.length) {
+    const lo = pos + WIN - 6 * SR, hi = pos + WIN - hop;
+    let best = hi, bestE = Infinity;
+    for (let i = lo; i < hi; i += hop) { let e = 0; for (let j = i; j < i + hop; j += 2) e += a[j] * a[j]; if (e < bestE) { bestE = e; best = i + (hop >> 1); } }
+    cuts.push(best); pos = best;
+  }
+  cuts.push(a.length);
+  return cuts;
+}
+const rmsOf = x => { let s = 0; for (let i = 0; i < x.length; i += 4) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, x.length / 4)); };
+// Speech-to-text in the cloud: the sound goes up in pieces of up to 10 minutes (16 kHz WAV, under the 25 MB limit).
+async function cloudTranscribe(audio) {
+  const SR = 16000, t0 = Date.now();
+  step('asrload', 'on');
+  const cuts = quietCuts(audio, SR, 600 * SR), n = cuts.length - 1;
+  step('asrload', 'done', n > 1 ? n + ' pieces' : ''); step('asr', 'on', '0%'); bar(0);
+  const words = [], langs = [], lang = $('#lang').value;
+  for (let k = 0; k < n; k++) {
+    const a = cuts[k], b = cuts[k + 1], slice = audio.subarray(a, b), off = a / SR;
+    if (b - a < SR * 0.3 || rmsOf(slice) < 0.003) continue;
+    const fd = new FormData();
+    fd.append('file', wav16(slice), 'audio.wav');
+    fd.append('model', 'whisper-large-v3');
+    fd.append('response_format', 'verbose_json');
+    fd.append('timestamp_granularities[]', 'word'); fd.append('timestamp_granularities[]', 'segment');
+    if (lang && lang !== 'auto') fd.append('language', lang);
+    live(n > 1 ? `Sending piece ${k + 1} of ${n}…` : 'Sending the sound to the cloud AI…');
+    const j = await cloudFetch('/stt', { method: 'POST', body: fd }, 'Transcribing');
+    const L = String(j.language || '').toLowerCase(); langs.push(LANG_CODES[L] || L.slice(0, 2) || 'en');
+    if (Array.isArray(j.words) && j.words.length) for (const w of j.words) words.push({ text: w.word, start: off + w.start, end: off + w.end });
+    else for (const sg of j.segments || []) { // no word times: spread each segment's words over its length
+      const ws = String(sg.text || '').trim().split(/\s+/).filter(Boolean), d = (sg.end - sg.start) / Math.max(1, ws.length);
+      ws.forEach((w, i) => words.push({ text: w, start: off + sg.start + i * d, end: off + sg.start + (i + 1) * d }));
+    }
+    step('asr', 'on', Math.round((k + 1) / n * 100) + '%  ' + eta(t0, (k + 1) / n)); bar((k + 1) / n);
+    if (j.text) live('“' + String(j.text).trim().slice(-140) + '”');
+  }
+  state.langs = langs;
+  step('asr', 'done', words.length + ' words · ' + [...new Set(langs)].join('/') + ' · ' + fmtT((Date.now() - t0) / 1000));
+  return words;
+}
+
 const MODEL_CHAIN = ['Qwen3.5-9B-q4f16_1-MLC', 'Qwen3.5-4B-q4f16_1-MLC', 'Qwen3.5-2B-q4f16_1-MLC'];
 const WEBLLM = 'https://esm.run/@mlc-ai/web-llm@0.2.89';
 let enginePending = null, engineMs = 0;
@@ -551,6 +663,7 @@ function preloadEngine() {
   return enginePending;
 }
 async function getEngine() {
+  if (CLOUD) { step('mtload', 'done', 'cloud'); return { cloud: true }; }
   if (enginePending) await enginePending;
   let id = $('#model').value;
   if (engine && engineId === id) { step('mtload', 'done', engineMs ? fmtT(engineMs / 1000) : 'ready'); return engine; }
@@ -572,6 +685,7 @@ async function getEngine() {
 }
 
 async function ask(eng, sys, user) {
+  if (eng && eng.cloud) return cloudAsk(sys, user);
   const r = await eng.chat.completions.create({
     messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
     temperature: 0.2, max_tokens: 1800, extra_body: { enable_thinking: false }
@@ -606,7 +720,7 @@ async function translate(cues, only = null, note = '') {
     if (cancelled) return;
     // batches of whole sentences, up to ~16 subtitle lines (fewer, larger requests)
     const batch = []; let lines = 0;
-    while (i < U.length && (lines + U[i].n <= 16 || !batch.length)) { batch.push(U[i]); lines += U[i].n; i++; }
+    while (i < U.length && (lines + U[i].n <= (CLOUD ? 30 : 16) || !batch.length)) { batch.push(U[i]); lines += U[i].n; i++; }
     const all = C.units(cues, mode === 'short'), ctx = all.slice(Math.max(0, batch[0].i - 3), batch[0].i);
     const P = C.buildPrompt(batch, ctx, { ...o, next: all.slice(batch[batch.length - 1].i + 1, batch[batch.length - 1].i + 3) });
     const map = C.parseReply(await ask(eng, P.sys, P.user));

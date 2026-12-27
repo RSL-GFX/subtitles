@@ -14,7 +14,10 @@ Read this first in any new chat about SPL Studio, GFX or Captions.
 - Fonts: Lama Sans only (Arabic too). Arabic-capable files: `LamaSans-Medium.otf`, `Light`, `MediumCondensed`, `BlackCondensed`, `ExtraBoldExpanded`, `BlackExpanded`.
 - Captions page self-reloads when a newer build exists (`<meta name="spl-build">` + `?v=` on JS). Bump the build number on every push.
 
-## Captions: how it works (all on the user's computer, nothing uploaded; user decided NO cloud)
+## Captions: CLOUD TRIAL (27 Dec 2026 to ~27 Jan 2027)
+The owner chose to move all Captions AI to the cloud for one month. Speech-to-text and translation go to Groq through a Cloudflare Worker relay (`cloud/worker.js`, setup in `cloud/SETUP.md`); the relay address goes in `<meta name="spl-cloud">`. While that meta is empty the site uses the on-laptop pipeline below. The last on-laptop version is the `on-device` branch. Cloud mode: no WebGPU needed, video never leaves the computer (only 16 kHz WAV sound, in pieces of up to 10 min), free-plan 429s are waited out automatically or reported, gpt-oss-120b falls back to gpt-oss-20b when its daily limit is used up.
+
+## Captions: how it works (on-laptop mode) (all on the user's computer, nothing uploaded; user decided NO cloud)
 Chrome/Edge with WebGPU required (Safari reloads the tab from memory pressure; phones not supported).
 1. Decode audio 16 kHz mono.
 2. **Voice detector** (`js/vad-worker.js`, Silero VAD + bundled onnxruntime-web in `js/vendor/ort/`, CPU) → exact speech segments.
