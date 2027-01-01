@@ -7,7 +7,7 @@
 <meta name="rsl-pass" content="5492dcdcf24546ce707e4c6e370ab4a0736d0defa0cbbf6f66798e57a309c6a1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="spl-cloud" content="https://spl-captions.spl-studio.workers.dev">
-<meta name="spl-build" content="1797725100">
+<meta name="spl-build" content="1797725300">
 <link rel="icon" href="assets/spl_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -144,8 +144,32 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .chatin input{flex:1;background:var(--deep);border:1px solid var(--line2);border-radius:999px;padding:12px 16px;outline:none}
 .chatin input:focus{border-color:#fff}
 .chatin input[dir=auto]{unicode-bidi:plaintext}
-@media (min-width:961px){#ed .player{position:sticky;top:96px;z-index:4;background:var(--panel);border-radius:16px}}
-@media (max-width:960px){#ed .player{position:sticky;top:6px;z-index:4;box-shadow:0 12px 28px rgba(0,0,0,.7);border-radius:16px}body.short #ed .stage video,body.short #ed .stage{max-height:40vh}}
+@media (min-width:961px){
+ section>#player{display:none}
+ body.editing section>#player{display:grid;position:sticky;top:96px;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:16px;box-shadow:0 12px 28px rgba(0,0,0,.6)}
+ /* keep video + timeline + edit box inside the screen so the whole block stays pinned */
+ body.short #player .stage video,body.short #player .stage{max-height:max(240px,calc(100vh - 440px))}}
+/* phone: like GFX, the video + timeline + edit box are one solid block pinned at the top for the whole page;
+   it is moved out of the editor panel (see placePlayer) so it stays pinned below the editor too */
+#pin-cover{display:none}
+#pvSize{display:none;place-items:center;width:26px;height:26px;padding:0;background:var(--deep);border:1px solid var(--line2);color:#fff;border-radius:999px;cursor:pointer;font:700 13px/1 var(--sans)}
+@media (max-width:960px){
+ main>#player{display:none}
+ body.editing main>#player{display:block;order:-2;position:sticky;top:6px;z-index:4;background:#000;border:1px solid var(--line2);border-radius:16px;padding:6px;margin-bottom:14px;box-shadow:0 12px 28px rgba(0,0,0,.7)}
+ body.editing #pin-cover{display:block;position:fixed;left:0;right:0;top:-160px;height:166px;background:#000;z-index:3;pointer-events:none}
+ body.short #player .stage video,body.short #player .stage{max-height:32vh;max-height:32svh}
+ body.short #player.sm .stage video,body.short #player.sm .stage{max-height:20vh;max-height:20svh}
+ #player .stage{border-radius:10px}
+ #tl{padding:6px 2px 2px}#tlc{height:70px}.tlbar .hint{display:none}.tlbar{margin-top:4px}
+ .player>#list{padding:6px 0 0}
+ .player>#list .cue{grid-template-columns:20px 1fr 20px!important;gap:6px!important;padding:6px 8px}
+ .player>#list .cue .t,.player>#list .cue .src{display:none}
+ .player>#list .cue .pair{gap:4px}.player>#list .cue input{padding:6px 8px}
+ .player>#list .tim{margin-top:4px;padding:4px 0 0}
+ .player>#list .empty{padding:8px;font-size:12px}
+ #pvSize{display:grid}
+}
+
 .dl{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:14px 0 4px}
 .btn.big{padding:16px 28px;font-size:14px;border-radius:999px}
 .dlsrt{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.dlsrt .hint{margin:0 4px 0 0}
@@ -178,6 +202,7 @@ body:not(.short) .dlsrt .hint{display:none}
   <div class="gpu" id="gpu"><i></i><span>Checking GPU…</span></div>
 </header>
 
+<div id="pin-cover"></div>
 <main>
   <aside>
     <div class="panel">
@@ -269,12 +294,12 @@ Benzema = بنزيمة</textarea>
 
     <div class="panel" id="ed">
       <h3 id="edTitle">Captions</h3>
-      <div class="player">
+      <div class="player" id="player">
         <div class="stage" id="stage"><div class="caps"><div class="ar" id="capAr"></div><div class="en" id="capEn"></div></div></div>
         <div id="tl" hidden>
           <canvas id="tlc"></canvas>
           <div class="tlbar"><span class="hint">Drag a caption to move it · drag its edges to change where it starts and ends · click to jump</span>
-            <span class="tlz"><button type="button" data-z="-1" title="Zoom out">−</button><button type="button" data-z="1" title="Zoom in">+</button></span></div>
+            <span class="tlz"><button type="button" id="pvSize" title="Smaller / bigger video">⤡</button><button type="button" data-z="-1" title="Zoom out">−</button><button type="button" data-z="1" title="Zoom in">+</button></span></div>
         </div>
       </div>
       <div id="list"></div>
@@ -305,8 +330,8 @@ Benzema = بنزيمة</textarea>
 <div id="toast"></div>
 
 <script type="module">
-import * as C from './js/core.js?v=1797725100';
-import * as V from './js/captions.js?v=1797725100';
+import * as C from './js/core.js?v=1797725300';
+import * as V from './js/captions.js?v=1797725300';
 
 const $ = s => document.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
@@ -414,7 +439,17 @@ async function warmUp() {
 }
 
 // ---------- UI helpers ----------
+// On phones the player block lives directly in <main> (pinned for the whole page); on computers it stays in the editor.
+function placePlayer() {
+  const pl = $('#player'), phone = matchMedia('(max-width:960px)').matches;
+  // pinned for the whole page: phone = top of <main>, computer = top of the right-hand column
+  const home = phone ? document.querySelector('main') : document.querySelector('main>section');
+  if (pl.parentNode !== home) home.prepend(pl);
+  try { TL.draw(); } catch (e) {} // not ready yet during page start-up
+}
+matchMedia('(max-width:960px)').addEventListener('change', placePlayer);
 function view(v) {
+  document.body.classList.toggle('editing', v === 'ed'); placePlayer();
   $('#drafts').style.display = v === 'drafts' ? 'block' : 'none';
   const on = v === 'ed' && state.cues.length;
   $('#chatIn').placeholder = on ? 'e.g. اكتب ديميرال مو دميرال · line 12 should say … · captions are 0.3s late' : 'Tell me what to fix · اكتب التعديل'; $('#start').style.display = v === 'start' ? '' : 'none'; $('#prog').style.display = v === 'prog' ? 'block' : 'none'; $('#ed').style.display = v === 'ed' ? 'block' : 'none'; }
@@ -834,7 +869,7 @@ function render() {
   // with a video attached, the timeline is the list: only the caption clicked on it is shown here for editing
   const one = !!mediaEl, shown = one ? state.cues.filter(c => c.id === selId) : state.cues;
   // the edit box sits inside the pinned player, right under the timeline; the full list (no video) sits below it
-  const pl = document.querySelector('#ed .player');
+  const pl = $('#player');
   if (one && list.parentNode !== pl) pl.append(list);
   else if (!one && list.parentNode === pl) pl.after(list);
   if (one && !shown.length) { list.innerHTML = '<div class="empty">Click a caption on the timeline to edit its text and timing.</div>'; return; }
@@ -1051,6 +1086,7 @@ const TL = (() => {
     if (!ZOOMS[z]) return;
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) { e.preventDefault(); v0 += (e.deltaX || e.deltaY) / W() * span(); clampV(); draw(); }
   }, { passive: false });
+  $('#pvSize').onclick = () => { $('#player').classList.toggle('sm'); draw(); };
   box.querySelectorAll('[data-z]').forEach(b => b.onclick = () => {
     const c = mediaEl ? mediaEl.currentTime : v0 + span() / 2;
     // levels that would show more than the whole video count as "whole video"
